@@ -1,0 +1,23 @@
+# --- 构建产物 ---
+build/
+dist/WinOpsTool.exe
+*.o
+*.obj
+
+# --- 运行数据（含浏览器密码库、WiFi 明文密码、主机名与资产信息，严禁上传） ---
+dist/Backup/
+dist/Report/
+dist/Config/config.ini
+Backup/
+
+# --- 源码备份与历史 ---
+backup/
+
+# --- 内部文档与 AI 工具状态 ---
+docs/
+.workbuddy/
+src/.mimosa/
+
+# --- 系统与编辑器杂项 ---
+Thumbs.db
+desktop.ini
