@@ -53,6 +53,8 @@
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-08 | **注释清理（方案二）**：① 源码移除「复刻/参考」出处描述残留 2 处（drvpage.c / pcicon.c 文件头）；② 清除全部 16 处注释中的版本号标记与迁移/重写历史叙述（语义全保留，历史记录归 CHANGELOG）；③ README 五·A「src/ 不含注释」措辞修正为实际状态（仅保留设计要点注释）。纯注释变更，不占版本号。 |
+
 | 2026-12-07 | **文档与结构整理**：① README 精简重组（内部交接章移除、验收清单移至 `docs/`、版本记录拆至本文件、构建章改写为通用视角、新增 `LICENSE`）；② 项目介绍全面核查修正 8 处过时描述（加域必填口径、SMB 残留、控件数、部署目录树、`[appx]` 补录等）；③ 重构 `docs/桌面运维痛点与开发计划.md`（1507→395 行，按 v0.0.42 七页功能结构重组，废弃 M0~M7 历史里程碑体系）；④ 冗余清理（`backup/` 目录整体删除、`dist/Backup`/`dist/Report` 运行数据删除、`build/` 中间产物清空）。 |
 | 2026-12-02 | 冗余代码清理（零警告兜底确认）：`ImpersonateLoggedUser`/`RevertLoggedUser`/`RunPsLog`/`RunShellAsUser` 及声明、`GUI_COLOR_LOGTEXT`；新机配置页组标题更名。CHANGELOG.md 自 README 九章拆分新建。 |
 | 2026-11-26 | 构建与模板整理（随 v0.0.38）：`build.bat` 工具链目录环境变量化 + CRLF 换行；`make dist` 不覆盖已有 `dist/Config/config.ini`；Makefile exe 依赖加头文件；配置示例值修正（dns1/dns2 清空、ou 前缀）；README 同步。 |

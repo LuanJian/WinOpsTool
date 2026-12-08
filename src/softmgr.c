@@ -424,7 +424,7 @@ static void AppxQueryWorker(void* pv)
     }
 }
 
-/* 配置驱动卸载（v0.0.28）：应用清单来自 config.ini [appx] apps */
+/* 配置驱动卸载：应用清单来自 config.ini [appx] apps */
 #define APPX_NAME_CAP 128
 #define APPX_MAX_ITEMS 100
 
@@ -670,7 +670,7 @@ void SoftMgrPage_Init(HWND panel)
                                       LVS_EX_FULLROWSELECT | LVS_EX_GRIDLINES);
     SmSetColumns();
 
-    /* 操作日志（v0.0.18）：winget/Appx 过程输出；精简后扩展填补至页底 */
+    /* 操作日志：winget/Appx 过程输出；精简后扩展填补至页底 */
     hLogSm = GuiLog(panel, 0, 12, 390, 1010, 244);
 }
 
@@ -692,7 +692,7 @@ void SoftMgrPage_Command(int id, int code)
         break;
 
     case IDC_SM_APPX_UNINSTALL: {
-        /* 配置驱动（v0.0.28）：读取 config.ini [appx] apps 清单批量卸载 */
+        /* 配置驱动：读取 config.ini [appx] apps 清单批量卸载 */
         WCHAR list[4096], msg[2048];
         AppxUninstallParams* up;
         int i, len;

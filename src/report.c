@@ -142,7 +142,7 @@ static void ReportAdapters(SB* sb)
         IP_ADAPTER_DNS_SERVER_ADDRESS* d;
         const WCHAR* kind;
 
-        /* 仅显示物理有线/无线网卡（v0.0.13），过滤回环/隧道/虚拟交换机等 */
+        /* 仅显示物理有线/无线网卡，过滤回环/隧道/虚拟交换机等 */
         if (p->IfType == IF_TYPE_ETHERNET_CSMACD)      kind = L"有线";
         else if (p->IfType == IF_TYPE_IEEE80211)       kind = L"无线";
         else continue;
@@ -268,7 +268,7 @@ static void ReportSystem(SB* sb)
     SB_Line(sb, L"登录用户: %s", user);
     SB_Line(sb, L"操作系统: %s", OsName());
 
-    /* 启动模式（v0.0.39）：Win8+ 用 GetFirmwareType，读不到再看 PEFirmwareType */
+    /* 启动模式：Win8+ 用 GetFirmwareType，读不到再看 PEFirmwareType */
     {
         typedef BOOL (WINAPI *GetFirmwareTypeFn)(PBOOLEAN);
         GetFirmwareTypeFn gft =

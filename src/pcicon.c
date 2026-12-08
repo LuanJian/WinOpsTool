@@ -12,7 +12,7 @@
 #include "gui.h"
 #include "pages.h"
 
-/* 此电脑图标管理（v0.0.33，复刻开源工具 MyComputerManager 的注册表机制，代码自写）：
+/* 此电脑图标管理：
  * ① 扫描 HKCU/HKLM ...Explorer\{MyComputer,Desktop}\NameSpace（含 NameSpaceDisabled
  *    与 DelegateFolders 子组）下的 CLSID 项，名称经 HKCU→HKLM Classes 解析，
  *    经 Classes 所在位置区分第三方/系统；

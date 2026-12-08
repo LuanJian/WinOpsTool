@@ -713,7 +713,7 @@ void IniGetStr(const WCHAR* sec, const WCHAR* key, const WCHAR* def, WCHAR* buf,
 }
 
 /* 配置文件密码统一 Base64（UTF-8）编码存储，读取时在此解码。
- * v0.0.19 起仅支持 Base64：含任何非 Base64 字符的值视为非法配置，返回空——
+ * 仅支持 Base64：含任何非 Base64 字符的值视为非法配置，返回空——
  * 不再按明文回退，杜绝明文密码直接写入配置文件；
  * 配置文件内不做任何编码提示。 */
 void PwDecode(const WCHAR* stored, WCHAR* out, size_t cap)

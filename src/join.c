@@ -253,7 +253,7 @@ static void EnableAdminWorker(void* pv)
     HeapFree(GetProcessHeap(), 0, cfg);
 }
 
-/* ---- 域设备记录重排（v0.0.21）----
+/* ---- 域设备记录重排 ----
  * 记录文件按日期分组、最新在最前：加域成功后整文件重写，
  * 每个日期组前插入 "--- YYYY-MM-DD 星期X ---" 分隔行（组间以空行隔开）。
  * 临时文件 + MoveFileExW 替换，重写失败不动原文件。 */

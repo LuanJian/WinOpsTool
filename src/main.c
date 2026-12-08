@@ -17,7 +17,7 @@ static const WCHAR PANEL_CLASS[] = L"WinOpsPanel";
 #define APP_CLIENT_H 724
 #define MAIN_STYLE   (WS_OVERLAPPEDWINDOW & ~WS_THICKFRAME & ~WS_MAXIMIZEBOX)
 
-/* 单实例（v0.0.36）：互斥体放在 Local\ 会话命名空间——每个登录会话各允许一份，
+/* 单实例：互斥体放在 Local\ 会话命名空间——每个登录会话各允许一份，
  * 同会话内第二次启动不再开新窗口，而是唤醒已运行的实例。
  * 已有实例尚未建好窗口时最多等待 5 秒；超时仍无窗口（互斥体被其他进程占用等）
  * 则照常启动，避免程序被同名对象占位而永远打不开。 */
@@ -370,7 +370,7 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE hPrev, PWSTR lpCmdLine, int nShow
     ShowWindow(hwnd, nShow);
     UpdateWindow(hwnd);
 
-    /* 登录账户提醒（v0.0.14）：当前登录用户非内置 Administrator 时输出引导。
+    /* 登录账户提醒：当前登录用户非内置 Administrator 时输出引导。
      * 提醒定向到系统加域页日志（默认显示页）。 */
     {
         WCHAR acc[64];

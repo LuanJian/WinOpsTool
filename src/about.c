@@ -1,4 +1,4 @@
-/* 关于工具弹窗 + 检查更新（v0.0.43 新增）：
+/* 关于工具弹窗 + 检查更新：
  * 入口在运维报告页右上角「关于工具」按钮。弹窗为自建模态窗口
  * （风格同 pcicon.c：EnableWindow 禁主窗 + 局部消息循环）。
  * 检查更新：WinHTTP 同步请求 GitHub API releases/latest（UA 必需，

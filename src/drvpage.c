@@ -1,4 +1,4 @@
-/* 驱动管理页（v0.0.39，参考 DriverPE DrvMgr 的本机驱动管理思路）：
+/* 驱动管理页：
  * 1) 设备/驱动枚举：SetupDi* 遍历在用设备，按类筛选，读设备驱动注册表键取
  *    驱动版本/日期/来源（oemXX.inf），异常设备（CM_Get_DevNode_Status 的
  *    DN_HAS_PROBLEM）红色显示；选中的设备经 System32 的 rundll32 直接弹属性。
@@ -764,7 +764,7 @@ void DrvPage_Init(HWND panel)
              224, 28, 0, GUI_CTL_H);
 
     lbxDrv = GuiList(panel, LBX_DRV_LIST, 12, 66, 1010, 250);
-    /* 无独立日志区（v0.0.40）：操作日志统一输出到新机配置页日志区（驱动导出/导入同页） */
+    /* 操作日志统一输出到新机配置页日志区（驱动导出/导入同页） */
 }
 
 void DrvPage_Layout(int w, int h)

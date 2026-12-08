@@ -602,7 +602,7 @@ static void DiskCheckWorker(void* pv)
     PostDone(fails == 0, fails ? L"存在磁盘空间不足" : L"磁盘空间正常");
 }
 
-/* 空间体检的 BitLocker 标注（v0.0.13，自运维报告页移入）：
+/* 空间体检的 BitLocker 标注：
  * 已加密磁盘时标注卷与加密百分比，未加密时不输出任何内容。 */
 static BOOL BlkPctOfLine(const WCHAR* line, double* pct)
 {
@@ -785,7 +785,7 @@ static void DiskCleanWorker(void* pv)
     HeapFree(GetProcessHeap(), 0, recycle);
 }
 
-/* —— 自定义清理路径安全防护（v0.0.37 重写）——
+/* —— 自定义清理路径安全防护 ——
  * 任意盘符统一按「根之后的部分」判断，默认拒绝、白名单放行：
  *   · 盘根、共享根（\\主机\共享）、管理共享根（\\主机\C$）
  *   · Windows / Program Files / Program Files (x86) / ProgramData / Users 整棵子树，
