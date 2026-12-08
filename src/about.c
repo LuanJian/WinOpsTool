@@ -6,24 +6,21 @@
 #include "gui.h"
 #include "version.h"
 
-#define AB_REPO_URL   L"https://github.com/LuanJian/WinOpsTool"
 #define AB_RELEASES   L"https://github.com/LuanJian/WinOpsTool/releases"
 #define AB_API_PATH   L"/repos/LuanJian/WinOpsTool/releases/latest"
 
 enum {
-    AB_BTN_CHECK = 1,   
+    AB_BTN_CHECK = 1,
     AB_BTN_OPEN,
-    AB_BTN_CLOSE,
     AB_ST_TITLE,
     AB_ST_VER,
     AB_ST_DESC,
-    AB_ST_REPO,
     AB_ST_STATUS,
     AB_ICO
 };
 
 #define AB_W 460
-#define AB_H 250
+#define AB_H 234
 
 static HWND g_wnd;          
 static HWND g_check, g_open, g_status;
@@ -214,22 +211,20 @@ static LRESULT CALLBACK AboutProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPa
                  L"（纯 C + Win32 API，零第三方库、零运行时依赖），\n"
                  L"覆盖员工电脑日常支持的高频场景：系统加域、网络体检与修复、\n"
                  L"故障排查、系统管理、安全基线与标准化配置。",
-                 18, 76, AB_W - 36, 64, 0);
-        MkStatic(hwnd, AB_ST_REPO, L"github.com/LuanJian/WinOpsTool", 18, 146, 300, 18, 0);
+                 18, 76, AB_W - 36, 72, 0);
         g_status = MkStatic(hwnd, AB_ST_STATUS,
                             L"点击「检查更新」对比 GitHub 最新发布版本",
-                            18, 170, AB_W - 36, 18, 0);
+                            18, 156, AB_W - 36, 20, 0);
 
-        g_check = GuiButton(hwnd, AB_BTN_CHECK, L"检查更新", 18, 204, 100, 30);
-        g_open  = GuiButton(hwnd, AB_BTN_OPEN,  L"打开发布页", 126, 204, 110, 30);
+        g_check = GuiButton(hwnd, AB_BTN_CHECK, L"检查更新", 18, 188, 100, 30);
+        g_open  = GuiButton(hwnd, AB_BTN_OPEN,  L"打开发布页", 126, 188, 110, 30);
         ShowWindow(g_open, SW_HIDE);
-        GuiButton(hwnd, AB_BTN_CLOSE, L"关闭", AB_W - 118, 204, 100, 30);
         return 0;
     }
 
     case WM_CTLCOLORSTATIC:
-        SetBkMode((HDC)wParam, TRANSPARENT);
-        return (LRESULT)GetStockObject(NULL_BRUSH);
+        (void)wParam;
+        return (LRESULT)GuiPanelBrush();
 
     case WM_APP_UPDATE: {
         WCHAR* s = (WCHAR*)lParam;
@@ -276,9 +271,6 @@ static LRESULT CALLBACK AboutProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPa
             return 0;
         case AB_BTN_OPEN:
             ShellExecuteW(hwnd, L"open", AB_RELEASES, NULL, NULL, SW_SHOWNORMAL);
-            return 0;
-        case AB_BTN_CLOSE:
-            PostMessageW(hwnd, WM_CLOSE, 0, 0);
             return 0;
         }
         break;
@@ -327,7 +319,7 @@ void About_Open(HWND main)
         GetWindowRect(main, &rm);
         g_done = FALSE;
         EnableWindow(main, FALSE);
-        g_wnd = CreateWindowExW(WS_EX_DLGMODALFRAME, L"WinOpsAbout", L"关于 WinOpsTool",
+        g_wnd = CreateWindowExW(WS_EX_DLGMODALFRAME, L"WinOpsAbout", L"关于工具",
                                 WS_CAPTION | WS_SYSMENU,
                                 rm.left + ((rm.right - rm.left) - vw) / 2,
                                 rm.top  + ((rm.bottom - rm.top) - vh) / 2,
