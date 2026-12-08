@@ -22,10 +22,8 @@ enum {
     IDC_NP_ENV_DEFAULT,
     IDC_NP_ENV_VERIFY,
     IDC_NP_ENV_VIEW,
-    CMB_NP_PS,
     IDC_NP_PS_SET,
     IDC_NP_UAC_DEF,
-    IDC_NP_UAC_SILENT,
     CMB_NP_MIG_DRIVE,
 
     IDC_NP_MIG_RUN,
@@ -40,7 +38,7 @@ static const WCHAR USR_ENV_KEY[] = L"Environment";
 static HWND pnl, hLog;
 static HWND ghBrowser, ghEnv, ghPs, ghMigrate;
 static HWND cmbBrowser;
-static HWND cmbPs, cmbMigDrive;
+static HWND cmbMigDrive;
 
 static const struct {
     const WCHAR* name;
@@ -1615,9 +1613,6 @@ static BOOL StartNp(void (*fn)(void*), void* param)
 
 void NewPcPage_Init(HWND panel)
 {
-    static const WCHAR* psItems[] = {
-        L"RemoteSigned（推荐）", L"Restricted（最严格）", L"AllSigned", L"Unrestricted", L"Bypass（不推荐）"
-    };
     AppConfig cfg;
     int i;
 
@@ -1638,14 +1633,9 @@ void NewPcPage_Init(HWND panel)
 
     ghPs = GuiGroup(panel, 0, L"策略调整", 12, 72, 1010, 56);
     GuiLabel(panel, 0, L"UAC 权限：", 26, 94, 80, 18);
-    GuiButton(panel, IDC_NP_UAC_DEF,    L"默认提示", 110, 88, 105, GUI_CTL_H);
-    GuiButton(panel, IDC_NP_UAC_SILENT, L"从不通知", 223, 88, 105, GUI_CTL_H);
-    GuiLabel(panel, 0, L"PowerShell 策略：", 372, 94, 112, 18);
-    cmbPs = GuiCombo(panel, CMB_NP_PS, 486, 88, 200, 24);
-    SendMessageW(cmbPs, CB_SETDROPPEDWIDTH, GuiScale(220), 0);
-    for (i = 0; i < 5; i++) ComboBox_AddString(cmbPs, psItems[i]);
-    ComboBox_SetCurSel(cmbPs, 0);
-    GuiButton(panel, IDC_NP_PS_SET,  L"修改策略", 696, 88, 120, GUI_CTL_H);
+    GuiButton(panel, IDC_NP_UAC_DEF, L"默认提醒 UAC 权限", 110, 88, 165, GUI_CTL_H);
+    GuiLabel(panel, 0, L"PowerShell 策略：", 300, 94, 112, 18);
+    GuiButton(panel, IDC_NP_PS_SET, L"修改 PowerShell 推荐策略", 420, 88, 190, GUI_CTL_H);
 
     ghMigrate = GuiGroup(panel, 0, L"用户文件迁移", 12, 136, 1010, 56);
     GuiLabel(panel, 0, L"目标盘符：", 26, 160, 72, 18);
@@ -1857,48 +1847,24 @@ void NewPcPage_Command(int id, int code)
     }
 
     case IDC_NP_PS_SET: {
-        int sel = ComboBox_GetCurSel(cmbPs);
-        static const WCHAR* psValues[] = {
-            L"RemoteSigned", L"Restricted", L"AllSigned", L"Unrestricted", L"Bypass"
-        };
         WCHAR* val;
-        WCHAR msg[256];
-        if (sel < 0) return;
-        if (sel == 3 || sel == 4) {
-            StringCchPrintfW(msg, 256,
-                L"将把执行策略设为 %s，这会显著降低脚本安全性，确定吗？", psValues[sel]);
-            if (MessageBoxW(pnl, msg, APP_TITLE, MB_OKCANCEL | MB_ICONWARNING) != IDOK) return;
-        }
+        if (MessageBoxW(pnl, L"将把 PowerShell 执行策略设为推荐值 RemoteSigned（LocalMachine），确定吗？",
+                        APP_TITLE, MB_OKCANCEL | MB_ICONQUESTION) != IDOK) return;
         val = (WCHAR*)HeapAlloc(GetProcessHeap(), 0, 32 * sizeof(WCHAR));
         if (!val) return;
-        StrCopy(val, 32, psValues[sel]);
+        StrCopy(val, 32, L"RemoteSigned");
         StartNp(PsSetWorker, val);
         break;
     }
 
     case IDC_NP_UAC_DEF:
-        if (MessageBoxW(pnl, L"将把 UAC 恢复为系统默认提示级别（推荐），确定吗？",
+        if (MessageBoxW(pnl, L"将把 UAC 恢复为系统默认提醒级别（推荐），确定吗？",
                         APP_TITLE, MB_OKCANCEL | MB_ICONQUESTION) == IDOK) {
             UacParams* p = (UacParams*)HeapAlloc(GetProcessHeap(), 0, sizeof(UacParams));
             if (!p) return;
             p->reset = TRUE;
             p->consent = 5;
             p->secure = 1;
-            StartNp(UacWorker, p);
-        }
-        break;
-
-    case IDC_NP_UAC_SILENT:
-        if (MessageBoxW(pnl,
-                L"将把 UAC 设为\"从不通知\"（提权不再弹窗，安全性降低）。\n"
-                L"该设置影响所有程序的提权行为，确定继续吗？",
-                APP_TITLE, MB_OKCANCEL | MB_ICONWARNING) != IDOK) return;
-        {
-            UacParams* p = (UacParams*)HeapAlloc(GetProcessHeap(), 0, sizeof(UacParams));
-            if (!p) return;
-            p->reset = FALSE;
-            p->consent = 0;
-            p->secure = 0;
             StartNp(UacWorker, p);
         }
         break;

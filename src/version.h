@@ -3,7 +3,7 @@
 
 #define APP_VER_MAJOR 0
 #define APP_VER_MINOR 0
-#define APP_VER_PATCH 50
-#define APP_VER_STR   L"0.0.50"
+#define APP_VER_PATCH 51
+#define APP_VER_STR   L"0.0.51"
 
 #endif
