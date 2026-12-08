@@ -31,7 +31,7 @@ enum {
 };
 
 #define AB_W 460
-#define AB_H 232
+#define AB_H 250
 
 static HWND g_wnd;          /* 当前弹窗（模态循环期间有效） */
 static HWND g_check, g_open, g_status;
@@ -228,18 +228,20 @@ static LRESULT CALLBACK AboutProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPa
         MkStatic(hwnd, AB_ST_TITLE, L"WinOpsTool 桌面运维工具", 64, 16, 340, 20, 0);
         MkStatic(hwnd, AB_ST_VER, cur, 64, 42, 340, 18, 0);
         MkStatic(hwnd, AB_ST_DESC,
-                 L"Windows 桌面运维一体化工具，零依赖单程序。\n"
-                 L"新机配置 / 加域 / 驱动 / 系统管理 / 修复 / 报告，由 config.ini 驱动。",
-                 18, 76, AB_W - 36, 42, 0);
-        MkStatic(hwnd, AB_ST_REPO, L"github.com/LuanJian/WinOpsTool", 18, 124, 300, 18, 0);
+                 L"面向企业 IT 支持的绿色单文件运维工具\n"
+                 L"（纯 C + Win32 API，零第三方库、零运行时依赖），\n"
+                 L"覆盖员工电脑日常支持的高频场景：系统加域、网络体检与修复、\n"
+                 L"故障排查、系统管理、安全基线与标准化配置。",
+                 18, 76, AB_W - 36, 64, 0);
+        MkStatic(hwnd, AB_ST_REPO, L"github.com/LuanJian/WinOpsTool", 18, 146, 300, 18, 0);
         g_status = MkStatic(hwnd, AB_ST_STATUS,
                             L"点击「检查更新」对比 GitHub 最新发布版本",
-                            18, 148, AB_W - 36, 18, 0);
+                            18, 170, AB_W - 36, 18, 0);
 
-        g_check = GuiButton(hwnd, AB_BTN_CHECK, L"检查更新", 18, 184, 100, 30);
-        g_open  = GuiButton(hwnd, AB_BTN_OPEN,  L"打开发布页", 126, 184, 110, 30);
+        g_check = GuiButton(hwnd, AB_BTN_CHECK, L"检查更新", 18, 204, 100, 30);
+        g_open  = GuiButton(hwnd, AB_BTN_OPEN,  L"打开发布页", 126, 204, 110, 30);
         ShowWindow(g_open, SW_HIDE);
-        GuiButton(hwnd, AB_BTN_CLOSE, L"关闭", AB_W - 118, 184, 100, 30);
+        GuiButton(hwnd, AB_BTN_CLOSE, L"关闭", AB_W - 118, 204, 100, 30);
         return 0;
     }
 
