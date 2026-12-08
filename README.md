@@ -215,7 +215,6 @@ WinOpsTool/
 │   └── resource.rc   清单(管理员+通用控件+DPI)、版本信息、图标
 ├── config/
 │   └── config.ini    配置模板（出包时转 UTF-16 LE）
-├── gen_icon.py       图标生成脚本（标准库，免美术资源）
 ├── Makefile          唯一构建定义（build/ 中间产物 → dist/ 交付三件套）
 ├── build.bat         Windows 一键构建出包（设 PATH 后调用 make dist，唯一脚本）
 ├── LICENSE           MIT 许可证
