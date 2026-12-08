@@ -1,5 +1,5 @@
 #ifndef _WIN32_IE
-#define _WIN32_IE 0x0501   /* 启用 SHChangeNotify 等高版本 Shell API 声明 */
+#define _WIN32_IE 0x0501   
 #endif
 #include <windows.h>
 #include <commctrl.h>
@@ -12,14 +12,6 @@
 #include "gui.h"
 #include "pages.h"
 
-/* 此电脑图标管理：
- * ① 扫描 HKCU/HKLM ...Explorer\{MyComputer,Desktop}\NameSpace（含 NameSpaceDisabled
- *    与 DelegateFolders 子组）下的 CLSID 项，名称经 HKCU→HKLM Classes 解析，
- *    经 Classes 所在位置区分第三方/系统；
- * ② 隐藏 = CLSID 子键移入 NameSpaceDisabled（Explorer 只读 NameSpace，移走即消失）；
- *    恢复 = 移回；全程可逆不删除；
- * ③ 添加自定义项 = HKCU Classes 新建 CLSID（DefaultIcon + Shell\Open\Command）
- *    并在 HKCU MyComputer\NameSpace 登记，仅用户级注册表，安全可删。 */
 
 #define PCI_W 660
 #define PCI_H 500
@@ -47,11 +39,11 @@ enum {
 typedef struct {
     WCHAR clsid[80];
     WCHAR name[128];
-    HKEY  root;          /* Namespace 项所在 hive（HKCU/HKLM） */
-    WCHAR parent[320];   /* Namespace(Disabled) 父键相对路径（登录用户项含 HKEY_USERS\\<SID> 前缀） */
-    BOOL  desktop;       /* TRUE=侧边栏（Desktop），FALSE=此电脑 */
-    BOOL  disabled;      /* 当前在 NameSpaceDisabled 中 */
-    BOOL  third;         /* CLSID 注册在 HKCU Classes（第三方） */
+    HKEY  root;          
+    WCHAR parent[320];   
+    BOOL  desktop;       
+    BOOL  disabled;      
+    BOOL  third;         
 } PciItem;
 
 static PciItem* g_items = NULL;
@@ -80,7 +72,6 @@ static void PciLog(const WCHAR* fmt, ...)
     va_end(ap);
 }
 
-/* 解析 CLSID 显示名称：HKCU Classes（第三方）→ HKLM Classes（64/32 位，系统） */
 static BOOL PciClsName(const WCHAR* clsid, WCHAR* out, int cap, BOOL* third)
 {
     static const struct { HKEY root; DWORD wow; BOOL third; } tries[] = {
@@ -107,7 +98,7 @@ static BOOL PciClsName(const WCHAR* clsid, WCHAR* out, int cap, BOOL* third)
                 return TRUE;
             }
             *third = tries[i].third;
-            return TRUE;   /* 键存在但无名：调用方按 CLSID 显示 */
+            return TRUE;   
         }
         RegCloseKey(ck);
     }
@@ -154,7 +145,6 @@ static void PciScanOne(HKEY root, const WCHAR* type, const WCHAR* sub,
         type, disabled ? L"Disabled" : L"");
     StringCchPrintfW(path, 320, L"%s%s", parent, sub);
     if (root == HKEY_CURRENT_USER) {
-        /* 提权运行时 HKCU 可能是管理员账户而非登录用户：登录用户的项按 HKEY_USERS\\<SID> 访问 */
         WCHAR full[320];
         if (LoggedUserSidText(sid, 64) &&
             StringCchPrintfW(full, 320, L"%s\\%s", sid, path) == S_OK) {
@@ -175,7 +165,7 @@ static void PciScanOne(HKEY root, const WCHAR* type, const WCHAR* sub,
         if (r == ERROR_NO_MORE_ITEMS) break;
         if (r == ERROR_MORE_DATA) { StringCchPrintfW(clsid, 80, L"?"); }
         else if (r != ERROR_SUCCESS) break;
-        if (clsid[0] != L'{') continue;   /* 只认 CLSID 项（跳过 DelegateFolders 等容器） */
+        if (clsid[0] != L'{') continue;   
 
         if (!PciClsName(clsid, name, 128, &third)) continue;
         if (!name[0]) StringCchCopyW(name, 128, clsid);
@@ -202,7 +192,6 @@ static void PciScan(void)
         BOOL desktop = (i == 1);
         int j;
         for (j = 0; j < 2; j++) {
-            /* 侧边栏（Desktop）按原工具口径仅扫 HKCU */
             if (desktop && roots[j] == HKEY_LOCAL_MACHINE) continue;
             PciScanOne(roots[j], type, sweeps[0].sub, desktop, FALSE);
             PciScanOne(roots[j], type, sweeps[1].sub, desktop, FALSE);
@@ -242,10 +231,8 @@ static void PciScan(void)
     PciLog(L"隐藏 = 图标从\"此电脑\"消失但可随时恢复；确认无碍后无删除需求即保持隐藏即可。");
 }
 
-/* 把 {clsid} 子键在 NameSpace 与 NameSpaceDisabled 之间搬运（RegCopyTree 后删源） */
 static BOOL PciMoveItem(PciItem* it, BOOL toDisabled)
 {
-    /* 源父键 = it->parent（含当前 NameSpace/Disabled 与 DelegateFolders 实际位置） */
     WCHAR dstParent[320];
     HKEY kSrc, kSrcItem, kDstParent, kDstItem;
     DWORD disp;
@@ -262,7 +249,6 @@ static BOOL PciMoveItem(PciItem* it, BOOL toDisabled)
         return FALSE;
     }
 
-    /* 目标父键 = 源父键中 NameSpace↔NameSpaceDisabled 互换（DelegateFolders 后缀保留） */
     StringCchCopyW(dstParent, 320, it->parent);
     {
         WCHAR* ns = wcsstr(dstParent, L"NameSpace");
@@ -353,12 +339,10 @@ static void PciToggleSel(BOOL toDisabled)
     PciLog(L"—— %s结束：%d 项成功%s ——", toDisabled ? L"隐藏" : L"恢复",
            done, fail ? L"，失败见上" : L"");
 
-    /* 通知资源管理器重扫命名空间，"此电脑"图标立即变化 */
     SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST | SHCNF_FLUSH, NULL, NULL);
     PciScan();
 }
 
-/* ---------------- 添加自定义项 ---------------- */
 
 static WCHAR g_adName[128], g_adTarget[MAX_PATH * 2], g_adIcon[MAX_PATH], g_adDesc[256];
 static HWND g_adWnd, g_adNameE, g_adTargetE, g_adIconE, g_adDescE;
@@ -406,7 +390,6 @@ static void PciAddWrite(void)
         return;
     }
 
-    /* 图标：未填时 exe 用自带图标，文件夹用系统默认 */
     if (g_adIcon[0])
         StringCchPrintfW(icon, MAX_PATH + 8, L"%s,0", g_adIcon);
     else {
@@ -419,7 +402,6 @@ static void PciAddWrite(void)
     }
 
     StringCchPrintfW(clsPath, 160, L"Software\\Classes\\CLSID\\%s", guid);
-    /* 写入登录用户的配置单元（提权运行时 HKCU 可能是管理员账户） */
     if (!LoggedHKCreate(clsPath, &k)) {
         MessageBoxW(g_adWnd, L"创建 CLSID 键失败。", APP_TITLE, MB_ICONERROR);
         return;
@@ -457,7 +439,6 @@ static void PciAddWrite(void)
     }
     RegCloseKey(k);
 
-    /* 登记到"此电脑"命名空间（登录用户级，安全可删） */
     StringCchPrintfW(nsPath, 220,
         L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\MyComputer\\NameSpace\\%s",
         guid);
@@ -598,7 +579,6 @@ static void PciAddDialog(HWND owner)
     SetForegroundWindow(g_wnd);
 }
 
-/* ---------------- 主弹窗 ---------------- */
 
 static LRESULT CALLBACK PciIconProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 {

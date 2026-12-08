@@ -12,8 +12,8 @@
 #define WM_APP_LOG_RAW (WM_APP + 2)
 #define WM_APP_DONE    (WM_APP + 4)
 #define WM_APP_PKGLIST (WM_APP + 5)
-#define WM_APP_ACTIVATE  (WM_APP + 7)   /* 单实例：唤醒已运行实例（从最小化恢复并置前） */
-#define WM_APP_UPDATE    (WM_APP + 8)   /* 检查更新结果回传关于弹窗（wp=0 最新/1 新版/2 失败，lp=HeapAlloc 串） */
+#define WM_APP_ACTIVATE  (WM_APP + 7)   
+#define WM_APP_UPDATE    (WM_APP + 8)   
 
 #define ID_DOMAIN_BASE 200
 #define ID_TOOL_BASE   500
@@ -26,7 +26,6 @@
 
 #define PAGE_COUNT 7
 
-/* 驱动管理页列表控件 ID（main.c 分发自绘消息用，须与 drvpage.c 的枚举一致） */
 #define LBX_DRV_LIST (ID_DRV_BASE + 5)
 
 void SetMainHwnd(HWND h);
@@ -63,7 +62,7 @@ BOOL SysDirFile(const WCHAR* name, WCHAR* out, size_t cap);
 HINSTANCE ShellOpenSys(HWND owner, const WCHAR* sysFile, const WCHAR* params);
 BOOL ComboSelText(HWND cmb, WCHAR* buf, size_t cap);
 void PsQuote(const WCHAR* in, WCHAR* out, size_t cap);
-BOOL  CmdSafeStr(const WCHAR* v);   /* 命令行参数校验：拒绝 cmd 元字符，防拼接注入 */
+BOOL  CmdSafeStr(const WCHAR* v);   
 
 BOOL DeviceAppend(const WCHAR* title, const WCHAR* body, WCHAR* pathOut, size_t pathCap);
 

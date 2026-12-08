@@ -108,7 +108,6 @@ static const WCHAR* OsName(void)
 static void Ip4ToStr(ULONG ipNet, WCHAR* out, size_t cap)
 {
     BYTE* b = (BYTE*)&ipNet;
-    /* sin_addr.s_addr 为网络字节序（大端），内存中 b[0] 是最高位八位组 */
     StringCchPrintfW(out, cap, L"%u.%u.%u.%u", b[0], b[1], b[2], b[3]);
 }
 
@@ -141,7 +140,6 @@ static void ReportAdapters(SB* sb)
         IP_ADAPTER_DNS_SERVER_ADDRESS* d;
         const WCHAR* kind;
 
-        /* 仅显示物理有线/无线网卡，过滤回环/隧道/虚拟交换机等 */
         if (p->IfType == IF_TYPE_ETHERNET_CSMACD)      kind = L"有线";
         else if (p->IfType == IF_TYPE_IEEE80211)       kind = L"无线";
         else continue;
@@ -267,7 +265,6 @@ static void ReportSystem(SB* sb)
     SB_Line(sb, L"登录用户: %s", user);
     SB_Line(sb, L"操作系统: %s", OsName());
 
-    /* 启动模式：Win8+ 用 GetFirmwareType，读不到再看 PEFirmwareType */
     {
         typedef BOOL (WINAPI *GetFirmwareTypeFn)(PBOOLEAN);
         GetFirmwareTypeFn gft =

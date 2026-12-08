@@ -118,9 +118,6 @@ static void BkRoot(WCHAR* out, const WCHAR* sub)
     CreateDirectoryW(out, NULL);
 }
 
-/* 备份选择对话框的初始目录：BkRoot\<sub> 下最新的时间戳子目录，
- * 没有子目录时落在 BkRoot\<sub> 本身。
- * filter 非空时只认目录名含该子串的（如浏览器简称，用于按浏览器定位备份）。 */
 static void LatestBackupSub(const WCHAR* sub, const WCHAR* filter, WCHAR* out, size_t cap)
 {
     WCHAR root[MAX_PATH], pat[MAX_PATH];
@@ -242,7 +239,6 @@ static void BkRestoreWorker(void* pv)
             fails++;
             PostLog(L"× Local State 复制失败（%lu）", GetLastError());
         }
-        /* 备份里没有 Local State（密码解密密钥）时，还原 Login Data 无意义且会覆盖现有密码，跳过它 */
         haveKey = (GetFileAttributesW(src) != INVALID_FILE_ATTRIBUTES);
         if (!haveKey)
             PostLog(L"● 备份中缺少 Local State：只还原收藏夹等数据，不动密码文件（Login Data）。");
@@ -438,7 +434,6 @@ static void WifiListWorker(void* pv)
         WCHAR cmd[512], pwd[256], *pout = NULL;
 
         StringCchPrintfW(cmd, 512, L"netsh wlan show profile name=\"%s\" key=clear", names[i]);
-        /* 以登录用户身份查询：仅该用户可见的个人配置文件，管理员上下文读不到 */
         rc = RunCommandAsUser(cmd, &pout);
         if (rc == 0 && pout) {
             WifiExtractPassword(pout, pwd, 256);
@@ -495,7 +490,6 @@ static void WifiExportWorker(void* pv)
         StringCchPrintfW(cmd, 1200,
             L"netsh wlan export profile name=\"%s\" key=clear folder=\"%s\"",
             names[i], dir);
-        /* 以登录用户身份导出：仅该用户可见的个人配置文件，管理员上下文导不出 */
         rc = RunCommandAsUser(cmd, &pout);
         if (pout && pout[0]) PostLogRaw(pout);
         if (pout) HeapFree(GetProcessHeap(), 0, pout);
@@ -765,7 +759,6 @@ static int PathDedup(WCHAR* cur, WCHAR* removed, size_t removedCap)
     return dropped;
 }
 
-/* 修改系统 Path 前把原值存成 .reg：双击导入即可回滚 */
 static BOOL PathWriteBackup(const WCHAR* value, DWORD type)
 {
     WCHAR dir[MAX_PATH], file[MAX_PATH];
@@ -806,7 +799,7 @@ static BOOL PathWriteBackup(const WCHAR* value, DWORD type)
             if (++n % 12 == 0 && i < (int)len)
                 o += (size_t)StringCchPrintfW(buf + o, cap - o, L"\\\r\n  ");
         }
-        o--;                       /* 去掉末尾逗号 */
+        o--;                       
     }
     buf[o++] = L'\r';
     buf[o++] = L'\n';
@@ -842,7 +835,6 @@ static void AppendPathEntries(const WCHAR* list, BOOL cleanup)
         cur[0] = 0;
         type = REG_EXPAND_SZ;
     } else if (rcq != ERROR_SUCCESS) {
-        /* 读取失败时不能当成空值再写回，否则会把系统 Path 清空 */
         PostLog(L"× 无法读取当前系统 Path（%lu），已中止，未做任何修改。", rcq);
         RegCloseKey(k);
         return;
@@ -896,7 +888,6 @@ static void AppendPathEntries(const WCHAR* list, BOOL cleanup)
         q = bar + 1;
     }
 
-    /* 确有改动才写回；写回前必须先备份成功 */
     if ((added || dedup) && orig && PathWriteBackup(orig, type)) {
         if (RegSetValueExW(k, L"Path", 0, type, (const BYTE*)cur,
                           (DWORD)((wcslen(cur) + 1) * sizeof(WCHAR))) != ERROR_SUCCESS)
@@ -1085,8 +1076,6 @@ static BOOL ReadRawPath(int scope, WCHAR* buf, size_t cap)
     return ok;
 }
 
-/* 在合并后的 Path 中搜索命令，命中的完整路径存入 hits（路径大小写不敏感去重）。
- * 返回去重后的命中数。不再直接输出日志，由调用方按统一排版展示。 */
 static int WhereSearchOne(const EnvVar* vars, int nVars, const WCHAR* name,
                           WCHAR (*hits)[MAX_PATH], int maxHits)
 {
@@ -1143,7 +1132,7 @@ static int WhereSearchOne(const EnvVar* vars, int nVars, const WCHAR* name,
                 BOOL dup = FALSE;
                 StringCchPrintfW(cand, MAX_PATH, L"%s\\%s%s", dir, name, exts[e] ? exts[e] : L"");
                 if (GetFileAttributesW(cand) != INVALID_FILE_ATTRIBUTES) {
-                    for (h = 0; h < found; h++)            /* 路径去重 */
+                    for (h = 0; h < found; h++)            
                         if (lstrcmpiW(hits[h], cand) == 0) { dup = TRUE; break; }
                     if (!dup) {
                         StrCopy(hits[found], MAX_PATH, cand);
@@ -1170,7 +1159,7 @@ static int WhereSearchOne(const EnvVar* vars, int nVars, const WCHAR* name,
 static void WhereVerifyWorker(void* pv)
 {
     WCHAR ini[MAX_PATH], list[512];
-    EnvVar* vars;                       /* 约 326KB，放堆上，不占线程栈 */
+    EnvVar* vars;                       
     int nVars, okCount = 0, total = 0;
 
     (void)pv;
@@ -1184,14 +1173,12 @@ static void WhereVerifyWorker(void* pv)
         return;
     }
 
-    /* 验证只读不改：原先这里会直接去重改写系统/用户 Path，已移除 */
     vars = (EnvVar*)HeapAlloc(GetProcessHeap(), 0, 150 * sizeof(EnvVar));
     if (!vars) {
         PostDone(FALSE, L"内存不足");
         return;
     }
 
-    /* 逐命令查询，统一 "命令名 = 路径" 排版，多命中输出多行 */
     nVars = BuildEnvTable(vars, 150);
     {
         const WCHAR* q = list;
@@ -1305,7 +1292,6 @@ static const struct {
 } USER_FOLDERS[] = {
     { CSIDL_DESKTOPDIRECTORY, L"Desktop",    L"Desktop"     },
     { CSIDL_PERSONAL,         L"Documents",  L"Personal"    },
-    /* Downloads 在 User Shell Folders 中没有独立命名值，注册表值名是 GUID 形式 */
     { 0, L"Downloads", L"{374DE290-123F-4565-9164-39C4925E467B}" },
     { CSIDL_MYPICTURES,       L"Pictures",   L"My Pictures" },
     { CSIDL_MYMUSIC,          L"Music",      L"My Music"    },
@@ -1431,7 +1417,6 @@ static ULONGLONG MigDirSize(const WCHAR* dir)
     return total;
 }
 
-/* 当前登录用户的 OneDrive 根目录（环境变量 OneDrive / OneDriveConsumer / OneDriveCommercial） */
 static int MigOneDriveRoots(WCHAR out[][MAX_PATH], int max)
 {
     static const WCHAR* names[] = { L"OneDrive", L"OneDriveConsumer", L"OneDriveCommercial" };
@@ -1465,7 +1450,6 @@ static BOOL MigUnderOneDrive(const WCHAR* path)
     return FALSE;
 }
 
-/* 第 i 个用户文件夹的当前实际路径 */
 static BOOL MigCurrentPath(int i, WCHAR* curPath, size_t cap)
 {
     WCHAR regVal[MAX_PATH];
@@ -1537,7 +1521,6 @@ static void MigWorker(void* pv)
             PostLog(L"● 跳过 %s（读不到当前路径）。", USER_FOLDERS[i].dir);
             continue;
         }
-        /* 被 OneDrive「已知文件夹备份」接管的文件夹不迁移，否则同步与迁移互相冲突 */
         if (MigUnderOneDrive(cur[i])) {
             PostLog(L"× %s 当前位于 OneDrive 目录内（已开启已知文件夹备份），"
                     L"迁移会导致同步冲突。请先在 OneDrive 设置中关闭该文件夹的备份。", USER_FOLDERS[i].dir);
@@ -1547,7 +1530,6 @@ static void MigWorker(void* pv)
         }
     }
 
-    /* 迁移前先算需要搬动的数据量并核对目标盘剩余空间，不够就不开始搬 */
     if (!toC) {
         ULARGE_INTEGER avail;
         ULONGLONG need = 0;
@@ -1589,7 +1571,6 @@ static void MigWorker(void* pv)
             PostLog(L"× %s 未完成：未改动其注册表指向。", dir);
             failed++;
         } else {
-            /* 搬动成功才改注册表，失败的不改指向，文件仍留在原位可用 */
             if (!MigMoveOne(curPath, dstRoot, dir)) {
                 failed++;
                 continue;
@@ -1734,7 +1715,6 @@ void NewPcPage_Command(int id, int code)
         p = (BkParams*)HeapAlloc(GetProcessHeap(), 0, sizeof(BkParams));
         if (!p) return;
         p->browser = sel;
-        /* 目录名标记计算机名与浏览器：主机名_浏览器_时间戳（导入时便于识别） */
         StringCchPrintfW(p->path, MAX_PATH, L"%s\\%s_%s_%04u%02u%02u_%02u%02u%02u",
                          dir, host, BROWSERS[sel].shortName,
                          st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond);
@@ -1795,7 +1775,6 @@ void NewPcPage_Command(int id, int code)
         break;
 
     case IDC_NP_WIFI_EXPORT:
-        /* 导出的是含明文密码的 XML，先确认 */
         if (MessageBoxW(pnl,
                 L"将把本机已保存的全部 WiFi 配置导出到程序目录下的 Backup\\WiFi\\，"
                 L"其中的 XML 文件包含明文密码，任何拿到文件的人都能连入这些网络。\n\n"

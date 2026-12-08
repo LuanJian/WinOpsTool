@@ -159,7 +159,6 @@ void GuiComboDraw(HWND ctl, DRAWITEMSTRUCT* di)
 
     text[0] = 0;
     if (di->itemID != (UINT)-1) {
-        /* 只在条目能放进缓冲时取文本，超长条目按空处理，防止 CB_GETLBTEXT 溢出 */
         LRESULT len = SendMessageW(ctl, CB_GETLBTEXTLEN, di->itemID, 0);
         if (len > 0 && len < 256)
             SendMessageW(ctl, CB_GETLBTEXT, di->itemID, (LPARAM)text);

@@ -58,7 +58,6 @@ static void SpoolerCleanWorker(void* pv)
     HANDLE h;
     int files = 0, failed = 0;
     SC_HANDLE scm = OpenSCManagerW(NULL, NULL, SC_MANAGER_CONNECT);
-    /* 查不到服务状态时按原来"停→删→启"的流程处理 */
     BOOL wasRunning = !scm || SvcQueryState(scm, L"Spooler") == SERVICE_RUNNING;
 
     (void)pv;
@@ -116,7 +115,6 @@ static DWORD SvcQueryState(SC_HANDLE scm, const WCHAR* name)
     if (QueryServiceStatus(svc, &st)) state = st.dwCurrentState;
     else err = GetLastError();
     CloseServiceHandle(svc);
-    /* CloseServiceHandle 会覆盖错误码：失败时把真实错误码放回去 */
     if (!state) SetLastError(err);
     return state;
 }
@@ -240,7 +238,6 @@ static void SvcWorker(void* pv)
     HeapFree(GetProcessHeap(), 0, p);
 }
 
-/* 读取 W32Time 当前时间源配置（Type：NTP/NT5DS/NoSync；NtpServer：对等端列表） */
 static BOOL TimeReadCfg(WCHAR* type, size_t typeCap, WCHAR* ntp, size_t ntpCap)
 {
     static const WCHAR* KEY = L"SYSTEM\\CurrentControlSet\\Services\\W32Time\\Parameters";
@@ -301,7 +298,6 @@ static void TimeSyncWorker(void* pv)
                 }
                 synced = (r2 == 0);
             }
-            /* 兜底结束后把时间源改回原配置，不留下永久改动 */
             if (haveCfg && !CmdSafeStr(oldNtp) && _wcsicmp(oldType, L"NT5DS") != 0) {
                 PostLog(L"× 原时间源配置含命令行特殊字符，未自动恢复——请手动核对 w32tm /query /configuration。");
             } else if (haveCfg) {
@@ -606,11 +602,6 @@ static void HostsRestoreWorker(void* pv)
     HeapFree(GetProcessHeap(), 0, sel);
 }
 
-/* 重建图标缓存：结束资源管理器 → 删 Shell Icons 注册表项 → 删登录用户的图标缓存
- * → 以登录用户身份重启资源管理器（对应手工流程：任务管理器结束 explorer →
- * 删 HKLM/HKCU 的 Shell Icons 项 → 删 iconcache_*.db → 重启资源管理器）。
- * 缓存目录取登录用户 LocalAppData（图标缓存属于交互登录用户，非提权管理员）；
- * HKCU 注册表同理，提权进程的 HKCU 指向管理员，须经 LoggedHKOpen 打开登录用户配置单元。 */
 static void IconCacheWorker(void* pv)
 {
     WCHAR localApp[MAX_PATH], dir[MAX_PATH], file[MAX_PATH];
@@ -627,7 +618,6 @@ static void IconCacheWorker(void* pv)
         return;
     }
 
-    /* 第 1 步：结束资源管理器（IconCache.db 被 explorer 占用，必须先结束） */
     PostLog(L"第 1 步：结束资源管理器 explorer.exe（桌面与任务栏将短暂消失）");
     rc = RunCommand(L"taskkill /f /im explorer.exe", &out);
     if (out) {
@@ -638,8 +628,6 @@ static void IconCacheWorker(void* pv)
     if (rc != 0)
         PostLog(L"● taskkill 退出码 %lu（128 = 没有正在运行的资源管理器，属正常）。", rc);
 
-    /* 第 2 步：删除 Shell Icons 注册表项。该项存在时会用自定义图标覆盖系统默认
-     * 图标，残留损坏的项会导致图标显示异常，删除后系统恢复默认图标映射。 */
     PostLog(L"第 2 步：删除 Shell Icons 注册表项（若存在）");
     rc = RegDeleteTreeW(HKEY_LOCAL_MACHINE,
                         L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Shell Icons");
@@ -667,7 +655,6 @@ static void IconCacheWorker(void* pv)
         }
     }
 
-    /* 第 3 步：删除图标缓存（登录用户 LocalAppData） */
     PostLog(L"第 3 步：删除图标缓存文件");
     StringCchPrintfW(file, MAX_PATH, L"%s\\IconCache.db", localApp);
     if (GetFileAttributesW(file) != INVALID_FILE_ATTRIBUTES) {
@@ -709,9 +696,6 @@ static void IconCacheWorker(void* pv)
     if (removed == 0)
         PostLog(L"● 未删除任何缓存文件（缓存本就不存在，或仍被占用）。");
 
-    /* 第 4 步：以登录用户身份重启资源管理器（避免启动出管理员权限的桌面）。
-     * 显式走 cmd.exe /c：RunCommandAsUser 的无用户回退路径用 CreateProcessW
-     * 直接启动命令行，"start" 不是可执行文件会失败；cmd.exe 则两条路径都可用。 */
     PostLog(L"第 4 步：重启资源管理器（以登录用户身份）");
     rc = RunCommandAsUserTimeout(L"cmd.exe /c start \"\" explorer.exe", 15000, &out);
     if (out) HeapFree(GetProcessHeap(), 0, out);
@@ -941,7 +925,6 @@ void FixPage_Command(int id, int code)
     }
 
     case IDC_FIX_DATETIME: {
-        /* .cpl 经 control.exe 宿主启动：提权进程直接 ShellExecute .cpl 在 Win11 上报错误 31 */
         HINSTANCE h = ShellOpenSys(pnl, L"control.exe", L"timedate.cpl");
         SetActiveLog(hLog);
         if ((INT_PTR)h <= 32)
@@ -976,7 +959,6 @@ void FixPage_Command(int id, int code)
         HostsBkItem* items;
 
         GetHostsPath(hostsPath, MAX_PATH);
-        /* 备份是 hosts 的同级文件（hosts.WinOpsBackup-时间戳），列表项要用目录拼全路径 */
         StringCchCopyW(hostsDir, MAX_PATH, hostsPath);
         slash = wcsrchr(hostsDir, L'\\');
         if (!slash) return;

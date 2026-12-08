@@ -1,11 +1,3 @@
-/* 关于工具弹窗 + 检查更新：
- * 入口在运维报告页右上角「关于工具」按钮。弹窗为自建模态窗口
- * （风格同 pcicon.c：EnableWindow 禁主窗 + 局部消息循环）。
- * 检查更新：WinHTTP 同步请求 GitHub API releases/latest（UA 必需，
- * 超时 10s），解析 "tag_name":"vX.Y.Z" 后与 version.h 三段宏逐段比较；
- * 结果经 WM_APP_UPDATE 通道 PostMessage 回弹窗（lParam 为 HeapAlloc
- * 字符串，弹窗侧负责释放；弹窗提前关闭时 PostMessage 失败无害）。
- * 仅手动触发，无任何后台自动联网行为。 */
 
 #include <windows.h>
 #include <windowsx.h>
@@ -19,7 +11,7 @@
 #define AB_API_PATH   L"/repos/LuanJian/WinOpsTool/releases/latest"
 
 enum {
-    AB_BTN_CHECK = 1,   /* 弹窗为独立窗口，控件 ID 从 1 起自成一域 */
+    AB_BTN_CHECK = 1,   
     AB_BTN_OPEN,
     AB_BTN_CLOSE,
     AB_ST_TITLE,
@@ -33,7 +25,7 @@ enum {
 #define AB_W 460
 #define AB_H 250
 
-static HWND g_wnd;          /* 当前弹窗（模态循环期间有效） */
+static HWND g_wnd;          
 static HWND g_check, g_open, g_status;
 static BOOL g_done;
 
@@ -47,9 +39,7 @@ static HWND MkStatic(HWND p, int id, const WCHAR* text, int x, int y, int w, int
     return s;
 }
 
-/* ---------------- 版本比较 ---------------- */
 
-/* "v0.0.43" / "0.0.43" -> 三段整数，成功返回 TRUE */
 static BOOL ParseVer(const WCHAR* s, int* maj, int* min, int* pat)
 {
     int v[3] = { 0, 0, 0 };
@@ -80,9 +70,7 @@ static BOOL VerNewer(const WCHAR* remote)
     return rpat > APP_VER_PATCH;
 }
 
-/* ---------------- GitHub API 拉取 ---------------- */
 
-/* 成功返回 TRUE 并填充 tag（如 "v0.0.43"）；失败填充 err */
 static BOOL FetchLatestTag(WCHAR* tag, DWORD tagCch, WCHAR* err, DWORD errCch)
 {
     static const WCHAR HOST[] = L"api.github.com";
@@ -127,7 +115,6 @@ static BOOL FetchLatestTag(WCHAR* tag, DWORD tagCch, WCHAR* err, DWORD errCch)
         goto done;
     }
 
-    /* 读完整个响应体（UTF-8，tag 为 ASCII，窄字符处理即可） */
     for (;;) {
         CHAR tmp[8192];
         if (!WinHttpReadData(req, tmp, sizeof(tmp), &got) || got == 0) break;
@@ -147,7 +134,6 @@ static BOOL FetchLatestTag(WCHAR* tag, DWORD tagCch, WCHAR* err, DWORD errCch)
     }
     if (!body) { lstrcpynW(err, L"响应为空", (int)errCch); goto done; }
 
-    /* 提取 "tag_name":"vX.Y.Z"（窄字符定位） */
     {
         static const CHAR KEY[] = "\"tag_name\":\"";
         const CHAR* p = strstr(body, KEY);
@@ -164,7 +150,6 @@ static BOOL FetchLatestTag(WCHAR* tag, DWORD tagCch, WCHAR* err, DWORD errCch)
             for (i = 0; i < n; i++) tag[i] = (WCHAR)(BYTE)p[i];
             tag[n] = 0;
         }
-        /* 去 v 前缀统一展示 */
         if (tag[0] == L'v' || tag[0] == L'V') {
             WCHAR* s = tag;
             while ((*s = *(s + 1)) != 0) s++;
@@ -180,9 +165,7 @@ done:
     return ok;
 }
 
-/* ---------------- 检查更新线程 ---------------- */
 
-/* code: 0=已是最新 1=有新版 2=失败；lParam=HeapAlloc 宽串（远端 tag 或错误文本），接收方释放 */
 static DWORD WINAPI UpdateThread(LPVOID p)
 {
     HWND wnd = (HWND)p;
@@ -209,7 +192,6 @@ static DWORD WINAPI UpdateThread(LPVOID p)
     return 0;
 }
 
-/* ---------------- 弹窗过程 ---------------- */
 
 static LRESULT CALLBACK AboutProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 {
@@ -246,7 +228,6 @@ static LRESULT CALLBACK AboutProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPa
     }
 
     case WM_CTLCOLORSTATIC:
-        /* STATIC 默认灰底（COLOR_BTNFACE）在白色面板上形成灰块，改透明 */
         SetBkMode((HDC)wParam, TRANSPARENT);
         return (LRESULT)GetStockObject(NULL_BRUSH);
 
@@ -336,8 +317,6 @@ void About_Open(HWND main)
         clsDone = TRUE;
     }
 
-    /* 客户区按当前 DPI 缩放后再交给 AdjustWindowRect——控件坐标全部经 GuiScale，
-     * 若此处用逻辑值，高 DPI 下按钮会落到客户区外（不可见/被裁） */
     rw.left = 0; rw.top = 0; rw.right = GuiScale(AB_W); rw.bottom = GuiScale(AB_H);
     AdjustWindowRect(&rw, WS_CAPTION | WS_SYSMENU, FALSE);
     vw = rw.right - rw.left;

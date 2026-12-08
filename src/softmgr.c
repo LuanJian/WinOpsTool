@@ -266,7 +266,6 @@ static BOOL SmEnsureWinget(void)
 {
     if (SmWingetInstalled()) return TRUE;
     PostLog(L"[winget] 未检测到 winget。");
-    /* 联网下载安装前先确认，不再静默进行 */
     if (MessageBoxW(GetMainHwnd(),
             L"未检测到 winget（Microsoft\"应用安装程序\"）。\n\n"
             L"将联网从微软官方站点（aka.ms）下载并安装 winget，需要联网且耗时数分钟。\n\n"
@@ -424,7 +423,6 @@ static void AppxQueryWorker(void* pv)
     }
 }
 
-/* 配置驱动卸载：应用清单来自 config.ini [appx] apps */
 #define APPX_NAME_CAP 128
 #define APPX_MAX_ITEMS 100
 
@@ -471,7 +469,7 @@ static void AppxUninstallWorker(void* pv)
 
         StrCopy(safe, APPX_NAME_CAP, p->names[i]);
         for (k = 0; safe[k]; k++)
-            if (safe[k] == L'\'') safe[k] = L'_';   /* 防 PS 单引号注入 */
+            if (safe[k] == L'\'') safe[k] = L'_';   
 
         StringCchPrintfW(cmd, 700,
             L"powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "
@@ -670,7 +668,6 @@ void SoftMgrPage_Init(HWND panel)
                                       LVS_EX_FULLROWSELECT | LVS_EX_GRIDLINES);
     SmSetColumns();
 
-    /* 操作日志：winget/Appx 过程输出；精简后扩展填补至页底 */
     hLogSm = GuiLog(panel, 0, 12, 390, 1010, 244);
 }
 
@@ -692,7 +689,6 @@ void SoftMgrPage_Command(int id, int code)
         break;
 
     case IDC_SM_APPX_UNINSTALL: {
-        /* 配置驱动：读取 config.ini [appx] apps 清单批量卸载 */
         WCHAR list[4096], msg[2048];
         AppxUninstallParams* up;
         int i, len;
@@ -757,7 +753,6 @@ void SoftMgrPage_Command(int id, int code)
         break;
 
     case IDC_SM_APPWIZ: {
-        /* appwiz.cpl 经 control.exe 宿主启动：提权进程直接 ShellExecute .cpl 在 Win11 上报错误 31 */
         HINSTANCE h = ShellOpenSys(pnl, L"control.exe", L"appwiz.cpl");
         SetActiveLog(hLogSm);
         if ((INT_PTR)h <= 32)

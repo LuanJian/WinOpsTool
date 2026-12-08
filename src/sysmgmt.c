@@ -44,7 +44,7 @@ typedef struct {
     WCHAR key[300];
     WCHAR name[128];
     WCHAR cmd[1024];
-    DWORD type;            /* 原值类型（REG_SZ / REG_EXPAND_SZ），恢复时原样写回 */
+    DWORD type;            
 } StartupItem;
 
 static const struct { HKEY root; const WCHAR* key; const WCHAR* src; } RUN_ROOTS[] = {
@@ -225,7 +225,6 @@ static void StartupOpWorker(void* pv)
                 PostDone(FALSE, L"禁用失败");
                 goto out;
             }
-            /* 先确认备份写入成功，再删原值；备份失败时不动原值 */
             rc = RegSetValueExW(dis, p->name, 0, p->type, (const BYTE*)p->cmd,
                                 (DWORD)((wcslen(p->cmd) + 1) * sizeof(WCHAR)));
             if (rc == ERROR_SUCCESS)
@@ -247,7 +246,6 @@ static void StartupOpWorker(void* pv)
                 PostDone(FALSE, L"恢复失败");
                 goto out;
             }
-            /* 旧版一律把禁用项存成 REG_SZ：命令里含 %变量% 的按 REG_EXPAND_SZ 写回 */
             if (type == REG_SZ) {
                 const WCHAR* a = wcschr((WCHAR*)data, L'%');
                 while (a) {
@@ -602,8 +600,6 @@ static void DiskCheckWorker(void* pv)
     PostDone(fails == 0, fails ? L"存在磁盘空间不足" : L"磁盘空间正常");
 }
 
-/* 空间体检的 BitLocker 标注：
- * 已加密磁盘时标注卷与加密百分比，未加密时不输出任何内容。 */
 static BOOL BlkPctOfLine(const WCHAR* line, double* pct)
 {
     const WCHAR* pctch = wcschr(line, L'%');
@@ -785,17 +781,7 @@ static void DiskCleanWorker(void* pv)
     HeapFree(GetProcessHeap(), 0, recycle);
 }
 
-/* —— 自定义清理路径安全防护 ——
- * 任意盘符统一按「根之后的部分」判断，默认拒绝、白名单放行：
- *   · 盘根、共享根（\\主机\共享）、管理共享根（\\主机\C$）
- *   · Windows / Program Files / Program Files (x86) / ProgramData / Users 整棵子树，
- *     仅放行 CLEAN_ROOT_ALLOW 列出的缓存、日志位置和当前登录用户自己的主目录
- *   · 盘根下的系统安装/恢复目录（$WINDOWS.~BT、Windows.old、Recovery、Boot 等）与引导文件
- *   · 其他用户或系统账户的主目录（ProfileList\*\ProfileImagePath，含子目录）
- *   · 段为 $RECYCLE.BIN / System Volume Information、8.3 短名段、尾部点号/空格段
- * 以上规则同时作用于字面路径和解析 junction / 符号链接 / 短名后的真实路径。 */
 
-/* 根之下默认拒绝的系统目录（任意盘符，含整棵子树） */
 static const WCHAR* const CLEAN_ROOT_DENY[] = {
     L"windows", L"program files", L"program files (x86)", L"programdata", L"users",
     L"documents and settings", L"efi",
@@ -804,7 +790,6 @@ static const WCHAR* const CLEAN_ROOT_DENY[] = {
     NULL
 };
 
-/* 上述目录内明确可清的缓存/日志位置（含子目录） */
 static const WCHAR* const CLEAN_ROOT_ALLOW[] = {
     L"windows\\temp",
     L"windows\\prefetch",
@@ -819,7 +804,6 @@ static const WCHAR* const CLEAN_ROOT_ALLOW[] = {
     NULL
 };
 
-/* 盘根下不允许删除的引导/系统文件 */
 static const WCHAR* const CLEAN_ROOT_FILE_DENY[] = {
     L"bootmgr", L"bootmgr.efi", L"ntldr", L"boot.ini", L"bootnxt", L"bootsect.bak",
     L"pagefile.sys", L"hiberfil.sys", L"swapfile.sys",
@@ -828,7 +812,6 @@ static const WCHAR* const CLEAN_ROOT_FILE_DENY[] = {
 
 #define CLEAN_PROFILE_LIST  L"SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\ProfileList"
 
-/* 去掉尾部反斜杠并转小写（盘根 c:\ 保留） */
 static void CleanNorm(WCHAR* path)
 {
     size_t n = wcslen(path);
@@ -836,14 +819,12 @@ static void CleanNorm(WCHAR* path)
     CharLowerW(path);
 }
 
-/* rest 是否等于 prefix 或位于其下 */
 static BOOL CleanUnder(const WCHAR* rest, const WCHAR* prefix)
 {
     size_t n = wcslen(prefix);
     return wcsncmp(rest, prefix, n) == 0 && (rest[n] == 0 || rest[n] == L'\\');
 }
 
-/* 路径各段的规则：$RECYCLE.BIN / System Volume Information、8.3 短名、尾部点号/空格 */
 static BOOL CleanSegDanger(const WCHAR* full, WCHAR* danger, size_t cap)
 {
     static const WCHAR* const segBlacks[] = {
@@ -889,7 +870,6 @@ static BOOL CleanSegDanger(const WCHAR* full, WCHAR* danger, size_t cap)
     return FALSE;
 }
 
-/* path（小写）是否落在其他用户/系统账户的主目录内，或是配置文件根目录本身 */
 static BOOL CleanInOtherProfile(const WCHAR* path, const WCHAR* ownLower)
 {
     HKEY k;
@@ -936,7 +916,6 @@ static BOOL CleanInOtherProfile(const WCHAR* path, const WCHAR* ownLower)
     return hit;
 }
 
-/* 对一条已小写的完整路径执行规则；path 形如 x:\rest 或 \\主机\共享\rest */
 static BOOL CleanLexDanger(const WCHAR* path, WCHAR* danger, size_t cap)
 {
     WCHAR buf[MAX_PATH], profile[MAX_PATH], top[64];
@@ -964,7 +943,6 @@ static BOOL CleanLexDanger(const WCHAR* path, WCHAR* danger, size_t cap)
     CleanNorm(buf);
 
     if (buf[0] == L'\\' && buf[1] == L'\\') {
-        /* UNC：\\主机\共享[\rest] */
         p = buf + 2;
         while (*p && *p != L'\\') p++;
         if (!*p) {
@@ -974,7 +952,6 @@ static BOOL CleanLexDanger(const WCHAR* path, WCHAR* danger, size_t cap)
         p++;
         if (p[1] == L'$' && p[2] == L'\\' &&
             ((p[0] >= L'a' && p[0] <= L'z') || (p[0] >= L'0' && p[0] <= L'9'))) {
-            /* 管理共享 \\主机\C$\rest：按盘符规则处理 */
             rest = p + 3;
             if (!*rest) {
                 StringCchPrintfW(danger, cap, L"%s 是管理共享根目录（相当于盘根）", path);
@@ -998,7 +975,6 @@ static BOOL CleanLexDanger(const WCHAR* path, WCHAR* danger, size_t cap)
         return TRUE;
     }
 
-    /* 当前登录用户自己的主目录：本身拒绝，其下放行 */
     if (LoggedFolderPath(CSIDL_PROFILE, profile, MAX_PATH) && profile[0]) {
         CleanNorm(profile);
         if (lstrcmpiW(buf, profile) == 0) {
@@ -1013,13 +989,11 @@ static BOOL CleanLexDanger(const WCHAR* path, WCHAR* danger, size_t cap)
         return TRUE;
     }
 
-    /* 根下第一段：系统目录默认拒绝 */
     p = wcschr((WCHAR*)rest, L'\\');
     StringCchCopyNW(top, 64, rest, p ? (size_t)(p - rest) : wcslen(rest));
     for (i = 0; CLEAN_ROOT_DENY[i] && !deny; i++)
         if (lstrcmpiW(top, CLEAN_ROOT_DENY[i]) == 0) deny = TRUE;
     if (!deny) {
-        /* 实际系统目录不以通用名称命名时（如 Windows 装在 \WinNT）也按真实位置拒绝 */
         static const int sysCsidl[] = {
             CSIDL_PROGRAM_FILES, CSIDL_PROGRAM_FILESX86, CSIDL_COMMON_APPDATA
         };
@@ -1045,7 +1019,6 @@ static BOOL CleanLexDanger(const WCHAR* path, WCHAR* danger, size_t cap)
         }
     }
 
-    /* 盘根下的引导/系统文件 */
     if (!wcschr(rest, L'\\')) {
         for (i = 0; CLEAN_ROOT_FILE_DENY[i]; i++) {
             if (lstrcmpiW(rest, CLEAN_ROOT_FILE_DENY[i]) == 0) {
@@ -1057,7 +1030,6 @@ static BOOL CleanLexDanger(const WCHAR* path, WCHAR* danger, size_t cap)
     return CleanSegDanger(buf, danger, cap);
 }
 
-/* 解析 junction / 符号链接 / 8.3 短名得到真实路径；路径含通配符或无法打开时返回 FALSE */
 static BOOL CleanRealPath(const WCHAR* path, WCHAR* out, size_t cap)
 {
     HANDLE h = CreateFileW(path, 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
@@ -1070,7 +1042,6 @@ static BOOL CleanRealPath(const WCHAR* path, WCHAR* out, size_t cap)
     n = GetFinalPathNameByHandleW(h, buf, MAX_PATH, FILE_NAME_NORMALIZED | VOLUME_NAME_DOS);
     CloseHandle(h);
     if (n == 0 || n >= MAX_PATH) return FALSE;
-    /* 返回形如 \\?\C:\\… 的路径，前缀由 CleanLexDanger 统一处理 */
     if (wcslen(buf) < cap) {
         StringCchCopyW(out, cap, buf);
         ok = TRUE;
@@ -1087,7 +1058,6 @@ static BOOL CleanGuardReject(const WCHAR* dir, WCHAR* danger, size_t cap)
     CleanNorm(full);
     if (CleanLexDanger(full, danger, cap)) return TRUE;
 
-    /* 字面路径放行后，再按解析链接后的真实路径判一次 */
     if (!CleanHasGlob(full) && CleanRealPath(full, real, MAX_PATH)) {
         CleanNorm(real);
         if (lstrcmpiW(real, full) != 0 && CleanLexDanger(real, danger, cap)) return TRUE;
@@ -1122,7 +1092,6 @@ static void CleanCustomPath(const WCHAR* raw, DWORD* files, ULONGLONG* bytes, in
             return;
         }
         {
-            /* 按文件名直接指定的文件不设 24h 保护；体积须在删除前取得 */
             ULONGLONG sz = 0;
             WIN32_FILE_ATTRIBUTE_DATA fa;
             if (GetFileAttributesExW(expanded, GetFileExInfoStandard, &fa))
@@ -1157,7 +1126,6 @@ static void CleanCustomPath(const WCHAR* raw, DWORD* files, ULONGLONG* bytes, in
         WCHAR full[MAX_PATH];
         if (!wcscmp(fd.cFileName, L".") || !wcscmp(fd.cFileName, L"..")) continue;
         StringCchPrintfW(full, MAX_PATH, L"%s\\%s", dirPart, fd.cFileName);
-        /* 通配到的目录本身可能是指向别处的 junction，逐项再过一次防护 */
         if (CleanGuardReject(full, danger, 320)) {
             PostLog(L"× 已拒绝（安全防护）：%s —— %s", full, danger);
             continue;
@@ -1224,7 +1192,6 @@ static void CleanCustomEntryScan(ULONGLONG* total)
         WCHAR exp[MAX_PATH], danger[320];
         WCHAR* slash;
         ExpandUserEnvStr(ce[k].path, exp, MAX_PATH);
-        /* 通配路径与实际清理一致：按通配所在的目录判断 */
         if (CleanHasGlob(exp)) {
             slash = wcsrchr(exp, L'\\');
             if (slash) *slash = 0;

@@ -1,11 +1,3 @@
-/* 驱动管理页：
- * 1) 设备/驱动枚举：SetupDi* 遍历在用设备，按类筛选，读设备驱动注册表键取
- *    驱动版本/日期/来源（oemXX.inf），异常设备（CM_Get_DevNode_Status 的
- *    DN_HAS_PROBLEM）红色显示；选中的设备经 System32 的 rundll32 直接弹属性。
- * 2) 第三方驱动包：枚举 %WINDIR%\INF\oem*.inf（oem 前缀即第三方包），Setup API
- *    读 Version 节取提供程序/版本/日期；卸载走 pnputil /delete-driver，
- *    卸载前先用 pnputil /export-driver 备份到 Backup\Drv\，备份失败不卸载。
- */
 #include <windows.h>
 #include <commctrl.h>
 #include <setupapi.h>
@@ -22,27 +14,25 @@ enum {
     IDC_DRV_PROPS,
     IDC_DRV_UNINSTALL,
     IDC_DRV_CLASS,
-    IDC_DRV_EXPORT = ID_DRV_BASE + 6,   /* +5 是 LBX_DRV_LIST（util.h） */
+    IDC_DRV_EXPORT = ID_DRV_BASE + 6,   
     IDC_DRV_IMPORT
 };
-/* LBX_DRV_LIST 定义在 util.h（ID_DRV_BASE + 5，main.c 自绘分发用） */
 
 static HWND pnl, lbxDrv, cmbClass;
-static int  g_mode;   /* 0=设备列表 1=驱动包列表 */
+static int  g_mode;   
 
 typedef struct {
     int   isPkg;
-    int   problem;          /* 设备状态异常（DN_HAS_PROBLEM） */
+    int   problem;          
     DWORD problemCode;
-    WCHAR dev[160];         /* 设备名 / 包提供程序 */
-    WCHAR cls[64];          /* 设备类 / 包类描述 */
+    WCHAR dev[160];         
+    WCHAR cls[64];          
     WCHAR ver[64];
     WCHAR date[40];
-    WCHAR inf[64];          /* 来源 oemXX.inf */
-    WCHAR instance[300];    /* 设备实例 ID（打开属性用） */
+    WCHAR inf[64];          
+    WCHAR instance[300];    
 } DrvItem;
 
-/* 类别筛选：与下拉框一一对应 */
 static const struct { const WCHAR* label; const WCHAR* classes; int problemOnly; } DRV_CLASSES[] = {
     { L"全部设备",   NULL,                              0 },
     { L"仅异常设备", NULL,                              1 },
@@ -179,13 +169,11 @@ static void EnumDevicesWorker(void* pv)
             if (CM_Get_DevNode_Status(&status, &problem, dd.DevInst, 0) == CR_SUCCESS)
                 hasProblem = (status & DN_HAS_PROBLEM) != 0;
 
-            /* 类别筛选 */
             if (DRV_CLASSES[filter].problemOnly) {
                 if (!hasProblem) continue;
             } else if (DRV_CLASSES[filter].classes) {
                 if (!cls[0] || !ClassInList(cls, DRV_CLASSES[filter].classes)) continue;
             } else if (filter == (int)(sizeof(DRV_CLASSES) / sizeof(DRV_CLASSES[0])) - 1) {
-                /* 其他：不属于前面任何常用类 */
                 static const WCHAR* KNOWN[] = { L"Display", L"Net", L"DiskDrive",
                     L"SCSIAdapter", L"Media", L"Bluetooth", L"HIDClass",
                     L"Keyboard", L"Mouse", L"USB" };
@@ -203,7 +191,6 @@ static void EnumDevicesWorker(void* pv)
             StrCopy(it->cls, 64, cls[0] ? cls : L"?");
             StrCopy(it->instance, 300, inst);
 
-            /* 驱动信息（设备驱动键：Control\Class\{guid}\00xx） */
             dk = SetupDiOpenDevRegKey(h, &dd, DICS_FLAG_GLOBAL, 0, DIREG_DRV, KEY_READ);
             if (dk != INVALID_HANDLE_VALUE) {
                 DWORD dsz = 8, dtype = 0;
@@ -253,7 +240,6 @@ static void EnumDevicesWorker(void* pv)
     }
 }
 
-/* oem*.inf 的 Version 节读取：Provider / DriverVer（"MM/DD/YYYY,ver"）/ ClassGUID */
 static void PkgReadInf(const WCHAR* path, WCHAR* provider, size_t provCap,
                        WCHAR* ver, size_t verCap, WCHAR* date, size_t dateCap,
                        WCHAR* clsDesc, size_t clsCap)
@@ -269,7 +255,6 @@ static void PkgReadInf(const WCHAR* path, WCHAR* provider, size_t provCap,
         if (SetupGetLineTextW(NULL, h, L"Version", L"Provider", buf, 256, &need))
             StrCopy(provider, provCap, buf);
         if (SetupGetLineTextW(NULL, h, L"Version", L"DriverVer", buf, 256, &need) && buf[0]) {
-            /* 格式 "MM/DD/YYYY,ver"：逗号前日期重排为 YYYY-MM-DD */
             const WCHAR* comma = wcschr(buf, L',');
             WCHAR dpart[32];
             size_t dlen = comma ? (size_t)(comma - buf) : wcslen(buf);
@@ -357,7 +342,7 @@ static int DrvSelItem(void)
 
 static void UninstallWorker(void* pv)
 {
-    WCHAR* inf = (WCHAR*)pv;   /* 仅 oemXX.inf 文件名 */
+    WCHAR* inf = (WCHAR*)pv;   
     WCHAR base[MAX_PATH], dir[MAX_PATH], cmd[2 * MAX_PATH], stamp[40];
     WCHAR* out = NULL;
     DWORD rc;
@@ -398,7 +383,6 @@ static void UninstallWorker(void* pv)
         return;
     }
     {
-        /* INF 目录里的 oemXX.inf 一并留底，便于还原时核对 */
         WCHAR winDir[MAX_PATH], src[MAX_PATH], dst[MAX_PATH];
         GetWindowsDirectoryW(winDir, MAX_PATH);
         StringCchPrintfW(src, MAX_PATH, L"%s\\INF\\%s", winDir, inf);
@@ -463,7 +447,6 @@ static void DrvExportWorker(void* pv)
     HeapFree(GetProcessHeap(), 0, dir);
 }
 
-/* 递归统计目录（含子目录）中的 .inf 数量：pnputil /export-driver 为每个驱动建一个子目录 */
 static int DrvCountInf(const WCHAR* dir, int depth)
 {
     WCHAR pat[MAX_PATH], sub[MAX_PATH];
@@ -491,8 +474,6 @@ static int DrvCountInf(const WCHAR* dir, int depth)
     return n;
 }
 
-/* 目录安装核心：顶层有 .inf 直接装，否则查子目录加 /subdirs（兼容“驱动导出”目录结构）
- * 返回 0=成功，1=无驱动包，2=安装失败 */
 static int DrvInstallFromDir(const WCHAR* dir)
 {
     WCHAR cmd[2 * MAX_PATH];
@@ -507,7 +488,6 @@ static int DrvInstallFromDir(const WCHAR* dir)
     hFind = FindFirstFileW(pattern, &fd);
     topInf = (hFind != INVALID_HANDLE_VALUE);
     if (topInf) FindClose(hFind);
-    /* 顶层无 .inf 时查子目录：有则加 /subdirs 递归安装 */
     subInf = topInf ? 0 : DrvCountInf(dir, 0);
     if (!topInf && subInf <= 0) {
         PostLog(L"× 该目录及其子目录下没有驱动包（.inf 文件）：%s", dir);
@@ -547,7 +527,6 @@ static void DrvImportWorker(void* pv)
     HeapFree(GetProcessHeap(), 0, dir);
 }
 
-/* 递归删除目录树（仅用于本程序 Temp 目录下的驱动解压临时目录，跳过 reparse 点） */
 static BOOL DrvDelTree(const WCHAR* dir, int depth)
 {
     WCHAR sub[MAX_PATH];
@@ -576,8 +555,6 @@ static BOOL DrvDelTree(const WCHAR* dir, int depth)
     return ok;
 }
 
-/* 压缩包导入：zip 用系统自带 PowerShell Expand-Archive，cab 用 expand.exe（均为系统自带，
- * 不引入 7z/rar 依赖）；解压到 exe 目录 Temp\DrvImport-时间戳 后走目录安装流程 */
 static void DrvImportArchiveWorker(void* pv)
 {
     WCHAR* arc = (WCHAR*)pv;
@@ -603,7 +580,6 @@ static void DrvImportArchiveWorker(void* pv)
                      st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond);
     GetExeSubDir(base, MAX_PATH, L"Temp");
     CreateDirectoryW(base, NULL);
-    /* 清理上次残留的临时目录（尽力而为） */
     {
         WCHAR old[MAX_PATH];
         WIN32_FIND_DATAW fd;
@@ -672,7 +648,6 @@ static void DrvImportArchiveWorker(void* pv)
     ok = (inst == 0);
     if (ok) PostLog(L"√ 安装完成。");
 
-    /* 清理临时目录（尽力而为，失败不影响结果） */
     if (!DrvDelTree(dir, 0))
         PostLog(L"● 临时目录清理失败（不影响导入结果）：%s", dir);
 
@@ -680,7 +655,6 @@ static void DrvImportArchiveWorker(void* pv)
     HeapFree(GetProcessHeap(), 0, arc);
 }
 
-/* 选驱动压缩包（zip/cab）；取消返回 FALSE，调用方回退到目录选择 */
 static BOOL DrvPickArchive(HWND parent, WCHAR* buf, int cap)
 {
     OPENFILENAMEW ofn;
@@ -701,7 +675,6 @@ static BOOL DrvPickArchive(HWND parent, WCHAR* buf, int cap)
     return TRUE;
 }
 
-/* 备份根目录：exe 目录 Backup\<sub>，不存在则创建（与其它备份功能同一约定） */
 static void DrvBkRoot(WCHAR* out, const WCHAR* sub)
 {
     WCHAR root[MAX_PATH];
@@ -712,8 +685,6 @@ static void DrvBkRoot(WCHAR* out, const WCHAR* sub)
     CreateDirectoryW(out, NULL);
 }
 
-/* 备份选择对话框初始目录：DrvBkRoot\<sub> 下最新的时间戳子目录，
- * 没有子目录时落在 DrvBkRoot\<sub> 本身。 */
 static void DrvLatestBackupSub(const WCHAR* sub, WCHAR* out, size_t cap)
 {
     WCHAR root[MAX_PATH], pat[MAX_PATH];
@@ -764,7 +735,6 @@ void DrvPage_Init(HWND panel)
              224, 28, 0, GUI_CTL_H);
 
     lbxDrv = GuiList(panel, LBX_DRV_LIST, 12, 66, 1010, 250);
-    /* 操作日志统一输出到新机配置页日志区（驱动导出/导入同页） */
 }
 
 void DrvPage_Layout(int w, int h)
@@ -863,7 +833,6 @@ void DrvPage_Command(int id, int code)
 
     case IDC_DRV_CLASS:
         if (code == CBN_SELCHANGE) {
-            /* 换类别即刷新设备列表 */
             int* p = (int*)HeapAlloc(GetProcessHeap(), 0, sizeof(int));
             if (!p) return;
             *p = (int)SendMessageW(cmbClass, CB_GETCURSEL, 0, 0);
@@ -903,7 +872,6 @@ void DrvPage_Command(int id, int code)
         WCHAR* p;
 
         NewPcPage_ActivateLog();
-        /* 先尝试选压缩包（zip/cab），取消则回退到目录选择流程 */
         if (DrvPickArchive(pnl, sel, MAX_PATH)) {
             const WCHAR* ext = wcsrchr(sel, L'.');
             if (ext && (!_wcsicmp(ext, L".zip") || !_wcsicmp(ext, L".cab"))) {

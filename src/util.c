@@ -122,10 +122,6 @@ static void LoggedUserInit(void)
     if (g_userTried) return;
     g_userTried = TRUE;
 
-    /* 候选集 R：HKEY_USERS 中带 Volatile Environment\USERNAME 的用户 hive。
-     * 实证（域环境 Win11）：登录用户 hive 必有该值；仅被 UAC 部分加载的
-     * 提权账户 hive 只有 _Classes、无 Volatile Environment——据此可无特权、
-     * 不依赖 explorer 地确定实际登录用户。 */
     {
         struct { WCHAR sid[64]; WCHAR name[64]; } cand[8];
         int ncand = 0;
@@ -162,7 +158,6 @@ static void LoggedUserInit(void)
             RegCloseKey(u);
         }
 
-        /* explorer 令牌（同会话）：与候选集求交——命中即选定并复制令牌 */
         snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
         if (snap != INVALID_HANDLE_VALUE) {
             PROCESSENTRY32W pe;
@@ -192,14 +187,12 @@ static void LoggedUserInit(void)
                         for (k = 0; k < ncand; k++)
                             if (lstrcmpiW(cand[k].sid, tsid) == 0) { hit = k; break; }
                         if (hit < 0 && ncand == 0) {
-                            /* 候选集为空（极少见）：采信同会话 explorer 令牌 */
                             StrCopy(g_userSid, 64, tsid);
                             if (tname[0]) StrCopy(g_userName, 64, tname);
                         } else if (hit >= 0) {
                             StrCopy(g_userSid, 64, cand[hit].sid);
                             if (!g_userName[0] && cand[hit].name[0]) StrCopy(g_userName, 64, cand[hit].name);
                         } else {
-                            /* explorer 令牌不属于任何登录用户候选：放弃该令牌 */
                             CloseHandle(tok);
                             CloseHandle(proc);
                             continue;
@@ -219,12 +212,10 @@ static void LoggedUserInit(void)
             CloseHandle(snap);
         }
 
-        /* explorer 全败时：唯一候选直接采信（普通单用户场景必然命中） */
         if (!g_userSid[0] && ncand == 1) {
             StrCopy(g_userSid, 64, cand[0].sid);
             StrCopy(g_userName, 64, cand[0].name);
         } else if (!g_userSid[0] && ncand > 1) {
-            /* 多用户同时登录且 explorer 不可得：取第一个候选（尽力而为） */
             StrCopy(g_userSid, 64, cand[0].sid);
             StrCopy(g_userName, 64, cand[0].name);
         }
@@ -351,7 +342,6 @@ static const struct {
       L"AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Startup" },
 };
 
-/* 登录用户的 SID 字符串（取不到时返回 FALSE） */
 BOOL LoggedUserSidText(WCHAR* buf, size_t cap)
 {
     LoggedUserInit();
@@ -545,8 +535,6 @@ BOOL PickFolderT(HWND owner, const WCHAR* title, WCHAR* buf, size_t cap)
     return TRUE;
 }
 
-/* 带初始目录的文件夹选择（IFileDialog FOS_PICKFOLDERS，精确落在 initDir）；
- * COM/对话框失败时回落 SHBrowseForFolder 版本。 */
 BOOL PickFolderTAt(HWND owner, const WCHAR* title, const WCHAR* initDir,
                    WCHAR* buf, size_t cap)
 {
@@ -563,7 +551,6 @@ BOOL PickFolderTAt(HWND owner, const WCHAR* title, const WCHAR* initDir,
     WCHAR dir0[MAX_PATH], tmp[MAX_PATH];
     BOOL ok = FALSE;
 
-    /* 调用点常把同一缓冲区既当 initDir 又当 buf，先复制，避免 buf 清空后 initDir 失效 */
     dir0[0] = 0;
     if (initDir && initDir[0]) StrCopy(dir0, MAX_PATH, initDir);
 
@@ -575,7 +562,7 @@ BOOL PickFolderTAt(HWND owner, const WCHAR* title, const WCHAR* initDir,
                                                   (void**)&si)) && si) {
             dlg->lpVtbl->SetFolder(dlg, si);
             si->lpVtbl->Release(si);
-        } /* 目录定位项创建失败（initDir 不存在）时仍弹对话框，落默认位置 */
+        } 
         {
             DWORD opts = 0;
             if (SUCCEEDED(dlg->lpVtbl->GetOptions(dlg, &opts)))
@@ -594,8 +581,6 @@ BOOL PickFolderTAt(HWND owner, const WCHAR* title, const WCHAR* initDir,
             }
         }
         dlg->lpVtbl->Release(dlg);
-        /* IFileDialog 已成功创建即以它为准：用户取消返回 FALSE，
-         * 不再回落 SHBrowseForFolder（否则取消会弹出第二个对话框） */
         return ok;
     }
     return PickFolderT(owner, title, buf, cap);
@@ -712,10 +697,6 @@ void IniGetStr(const WCHAR* sec, const WCHAR* key, const WCHAR* def, WCHAR* buf,
     GetPrivateProfileStringW(sec, key, def ? def : L"", buf, (DWORD)cap, ini);
 }
 
-/* 配置文件密码统一 Base64（UTF-8）编码存储，读取时在此解码。
- * 仅支持 Base64：含任何非 Base64 字符的值视为非法配置，返回空——
- * 不再按明文回退，杜绝明文密码直接写入配置文件；
- * 配置文件内不做任何编码提示。 */
 void PwDecode(const WCHAR* stored, WCHAR* out, size_t cap)
 {
     static const WCHAR AL[] =
@@ -734,18 +715,18 @@ void PwDecode(const WCHAR* stored, WCHAR* out, size_t cap)
         if (*p == L'=') break;
         if (*p == L'\r' || *p == L'\n' || *p == L' ' || *p == L'\t') continue;
         hit = wcschr(AL, *p);
-        if (!hit) return;                       /* 非 Base64：不支持明文 */
+        if (!hit) return;                       
         val = (val << 6) + (int)(hit - AL);
         valb += 6;
         if (valb >= 0) {
-            if (nb >= sizeof(bytes)) return;    /* 超长：非法 */
+            if (nb >= sizeof(bytes)) return;    
             bytes[nb++] = (char)((val >> valb) & 0xFF);
             valb -= 8;
         }
     }
-    if (nb == 0) return;                        /* 空内容 */
+    if (nb == 0) return;                        
     need = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, bytes, (int)nb, NULL, 0);
-    if (need <= 0 || (size_t)need >= cap) return; /* 解码结果非合法 UTF-8：非法 */
+    if (need <= 0 || (size_t)need >= cap) return; 
     MultiByteToWideChar(CP_UTF8, 0, bytes, (int)nb, out, need);
     out[need] = 0;
 }
@@ -754,14 +735,11 @@ void PwDecode(const WCHAR* stored, WCHAR* out, size_t cap)
 
 static WCHAR* DecodeChildBytes(const CHAR* acc, size_t len);
 
-/* 把子进程放进一个 Job：超时后用 TerminateJobObject 连同它派生的孙进程一起结束。
- * 不设 KILL_ON_JOB_CLOSE——子进程正常结束后不牵连它有意留下的后台进程。 */
 static HANDLE AttachKillJob(HANDLE proc)
 {
     HANDLE job = CreateJobObjectW(NULL, NULL);
 
     if (!job) return NULL;
-    /* 本程序自身已在 Job 内时（Win8 以前不支持嵌套 Job）会加入失败，此时退回只结束子进程 */
     if (!AssignProcessToJobObject(job, proc)) {
         CloseHandle(job);
         return NULL;
@@ -769,7 +747,6 @@ static HANDLE AttachKillJob(HANDLE proc)
     return job;
 }
 
-/* PATH 里的目录是否就是本程序所在目录（不信任该目录下的同名程序） */
 static BOOL IsAppDir(const WCHAR* dir)
 {
     WCHAR exe[MAX_PATH], full[MAX_PATH], *slash;
@@ -805,7 +782,6 @@ static BOOL TryDirFile(const WCHAR* dir, const WCHAR* name, WCHAR* out, size_t c
     return FALSE;
 }
 
-/* 按可信顺序解析裸程序名：System32 → Windows → PATH（只认绝对路径项，跳过程序目录自身） */
 static BOOL FindOnTrustedPath(const WCHAR* name, WCHAR* out, size_t cap)
 {
     WCHAR sysdir[MAX_PATH], windir[MAX_PATH], dir[MAX_PATH];
@@ -846,8 +822,6 @@ out:
     return ok;
 }
 
-/* 命令行首段若是裸程序名（netsh、powershell.exe …），解析成绝对路径后再交给 CreateProcess，
- * 避免从程序所在目录或当前目录捡到同名程序（CWE-427）；其余部分原样保留 */
 static BOOL HardenCmdline(const WCHAR* in, WCHAR* out, size_t cap)
 {
     const WCHAR* s = in;
@@ -935,7 +909,6 @@ static DWORD RunPipedProcess(PROCESS_INFORMATION pi, HANDLE rd, DWORD timeoutMs,
                 break;
             }
             if (GetTickCount64() - start > timeoutMs) {
-                /* 优先结束整个 Job（含孙进程）；建不了 Job 时退回只结束子进程 */
                 if (job) TerminateJobObject(job, 1);
                 else TerminateProcess(pi.hProcess, 1);
                 break;
@@ -1004,7 +977,6 @@ static WCHAR* DecodeChildBytes(const CHAR* acc, size_t len)
     return wout;
 }
 
-/* 管道仅允许 SYSTEM 与 Administrators 访问（原为 NULL DACL：所有账户完全控制） */
 static BOOL InitPipeSa(SECURITY_ATTRIBUTES* sa, SECURITY_DESCRIPTOR* sd,
                        ACL* acl, size_t aclCap)
 {
@@ -1145,7 +1117,6 @@ static DWORD RunChildPipedSelf(const WCHAR* cmdline, DWORD timeoutMs, WCHAR** ou
     si.hStdInput  = NULL;
 
     if (!HardenCmdline(cmdline, cmd, sizeof(cmd) / sizeof(cmd[0]))) return (DWORD)-1;
-    /* 工作目录设为 System32：子进程再按名字调用其他程序时，不会先从程序目录/当前目录命中 */
     GetSystemDirectoryW(sysdir, MAX_PATH);
     if (!CreateProcessW(NULL, cmd, NULL, NULL, TRUE, CREATE_NO_WINDOW, NULL, sysdir, &si, &pi)) {
         CloseHandle(rd); CloseHandle(wr);
@@ -1163,15 +1134,12 @@ static DWORD RunCommandImpl(const WCHAR* cmdline, DWORD timeoutMs, BOOL asLogged
     if (asLoggedUser && LoggedUserPrimary()) {
         BOOL started = FALSE;
         DWORD rc = RunChildRelayAsUser(cmdline, timeoutMs, output, &started);
-        /* 进程已启动就以其结果为准；只有根本没能启动才回退，避免同一条命令执行两次 */
         if (started) return rc;
         PostLog(L"● 无法以登录用户身份启动，改用当前身份执行：%s", cmdline);
     }
     return RunChildPipedSelf(cmdline, timeoutMs, output);
 }
 
-/* 取系统目录下程序的完整路径（cmd.exe、control.exe、notepad.exe、*.msc 等），
- * 供 ShellExecute 使用，避免按搜索顺序捡到同名程序（CWE-427） */
 BOOL SysDirFile(const WCHAR* name, WCHAR* out, size_t cap)
 {
     WCHAR dir[MAX_PATH];
@@ -1179,15 +1147,13 @@ BOOL SysDirFile(const WCHAR* name, WCHAR* out, size_t cap)
     return StringCchPrintfW(out, cap, L"%s\\%s", dir, name) == S_OK;
 }
 
-/* 用系统目录下的程序（绝对路径）经 ShellExecute 打开系统工具 */
 HINSTANCE ShellOpenSys(HWND owner, const WCHAR* sysFile, const WCHAR* params)
 {
     WCHAR full[MAX_PATH];
-    if (!SysDirFile(sysFile, full, MAX_PATH)) return (HINSTANCE)(INT_PTR)2;   /* SE_ERR_FILE_NOT_FOUND */
+    if (!SysDirFile(sysFile, full, MAX_PATH)) return (HINSTANCE)(INT_PTR)2;   
     return ShellExecuteW(owner, L"open", full, params, NULL, SW_SHOWNORMAL);
 }
 
-/* PowerShell 单引号字符串内的单引号需写成两个（路径含 ' 时否则会断串） */
 void PsQuote(const WCHAR* in, WCHAR* out, size_t cap)
 {
     size_t o = 0;
@@ -1201,10 +1167,6 @@ void PsQuote(const WCHAR* in, WCHAR* out, size_t cap)
     out[o] = 0;
 }
 
-/* 命令行参数安全校验：拒绝 cmd.exe 元字符（& | < > " ^ % !）与控制字符，
- * 防止 config.ini、GUI 输入或外部来源值（如 WiFi SSID）经 cmd /c 拼接注入命令。
- * 中文等宽字符放行（SSID/NTP 常见）；值来自管理员配置时是纵深防御，
- * 值来自环境枚举（SSID）时是主要防线。返回 FALSE 时调用方应拒绝执行并日志说明。 */
 BOOL CmdSafeStr(const WCHAR* v)
 {
     const WCHAR* p;
@@ -1217,7 +1179,6 @@ BOOL CmdSafeStr(const WCHAR* v)
     return TRUE;
 }
 
-/* 取下拉框当前项文本，过长则截断（CB_GETLBTEXT 自身不检查缓冲长度） */
 BOOL ComboSelText(HWND cmb, WCHAR* buf, size_t cap)
 {
     int sel = (int)SendMessageW(cmb, CB_GETCURSEL, 0, 0);
@@ -1294,7 +1255,6 @@ void AppendLogText(HWND hLog, const WCHAR* text)
     int len;
     if (!hLog || !text || !text[0]) return;
     len = GetWindowTextLengthW(hLog);
-    /* 日志控件文本无上限：超过 40 万字符时丢弃最旧的一半，避免长时间运行内存持续增长 */
     if (len > 400000) {
         SendMessageW(hLog, EM_SETSEL, 0, len - 200000);
         SendMessageW(hLog, EM_REPLACESEL, FALSE, (LPARAM)L"");

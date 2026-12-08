@@ -64,7 +64,6 @@ static HWND edtDomain, edtOu, edtNewName, edtUser, edtPass;
 static void Ip4ToStr(ULONG ipNet, WCHAR* out, size_t cap)
 {
     BYTE* b = (BYTE*)&ipNet;
-    /* sin_addr.s_addr 为网络字节序（大端），内存中 b[0] 是最高位八位组 */
     StringCchPrintfW(out, cap, L"%u.%u.%u.%u", b[0], b[1], b[2], b[3]);
 }
 
@@ -119,8 +118,6 @@ static BOOL InDomain(void)
     return in;
 }
 
-/* 内置管理员账户（RID 500）的当前名称：账户可能已被改名，不能写死 "Administrator"。
- * 按本机 SAM 里的账户 SID 末段查（NetUserEnum + NetUserGetInfo 4），查不到回退默认名 */
 static const WCHAR* BuiltinAdminName(WCHAR* name, size_t cap)
 {
     USER_INFO_0* list = NULL;
@@ -152,7 +149,6 @@ static void RebootSystem(void)
         PostLog(L"× 无法取得关机特权，请手动重启。");
         return;
     }
-    /* 留 30 秒给操作者保存工作 */
     if (InitiateSystemShutdownExW(NULL,
             L"计算机将在 30 秒后重启以完成域配置变更，请保存工作。",
             30, TRUE, TRUE,
@@ -253,12 +249,8 @@ static void EnableAdminWorker(void* pv)
     HeapFree(GetProcessHeap(), 0, cfg);
 }
 
-/* ---- 域设备记录重排 ----
- * 记录文件按日期分组、最新在最前：加域成功后整文件重写，
- * 每个日期组前插入 "--- YYYY-MM-DD 星期X ---" 分隔行（组间以空行隔开）。
- * 临时文件 + MoveFileExW 替换，重写失败不动原文件。 */
 
-static int DomWeekday(int y, int m, int d)   /* 0=星期日（Zeller 公式） */
+static int DomWeekday(int y, int m, int d)   
 {
     int k, j, h;
     if (m < 3) { m += 12; y--; }
@@ -267,7 +259,7 @@ static int DomWeekday(int y, int m, int d)   /* 0=星期日（Zeller 公式） *
     return (h + 6) % 7;
 }
 
-static BOOL DomIsDateLine(const WCHAR* s, WCHAR* ymd)  /* 行首是否 YYYY-MM-DD */
+static BOOL DomIsDateLine(const WCHAR* s, WCHAR* ymd)  
 {
     int i;
     if (wcslen(s) < 10) return FALSE;
@@ -300,7 +292,6 @@ static BOOL DomRecordRewrite(const WCHAR* file, const WCHAR* newline)
     int n = 0, cap = 32, i, cp;
     BOOL ok = FALSE;
 
-    /* 1) 读旧文件（UTF-8 + BOM） */
     fh = CreateFileW(file, GENERIC_READ, FILE_SHARE_READ, NULL,
                      OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
     if (fh != INVALID_HANDLE_VALUE) {
@@ -326,7 +317,6 @@ static BOOL DomRecordRewrite(const WCHAR* file, const WCHAR* newline)
         CloseHandle(fh);
     }
 
-    /* 2) 行收集：新行在最前，其后旧数据行（跳过分隔行/空行，保持相对顺序） */
     lines = (WCHAR**)HeapAlloc(GetProcessHeap(), 0, cap * sizeof(WCHAR*));
     if (!lines) { if (old) HeapFree(GetProcessHeap(), 0, old); return FALSE; }
     lines[n] = (WCHAR*)HeapAlloc(GetProcessHeap(), 0, (wcslen(newline) + 1) * sizeof(WCHAR));
@@ -359,7 +349,6 @@ static BOOL DomRecordRewrite(const WCHAR* file, const WCHAR* newline)
         }
     }
 
-    /* 2.5) 按日期降序稳定排序：旧行的组序也严格倒序（同日期保持相对顺序） */
     for (i = 1; i < n; i++) {
         WCHAR* key = lines[i];
         WCHAR kd[16];
@@ -368,15 +357,13 @@ static BOOL DomRecordRewrite(const WCHAR* file, const WCHAR* newline)
         while (j >= 0) {
             WCHAR kj[16];
             if (!DomIsDateLine(lines[j], kj)) kj[0] = 0;
-            if (lstrcmpW(kd, kj) <= 0) break;   /* 降序：key 更小或同日则停 */
+            if (lstrcmpW(kd, kj) <= 0) break;   
             lines[j + 1] = lines[j];
             j--;
         }
         lines[j + 1] = key;
     }
 
-    /* 3) 渲染：日期切换处插入分隔行 "--- YYYY-MM-DD 星期X ---"，
-     *    分隔行前加一空行（首个分隔行除外），视觉分组更直观 */
     outCap = (size_t)(n + 1) * (64 + 512 + 8);
     outBuf = (WCHAR*)HeapAlloc(GetProcessHeap(), 0, outCap * sizeof(WCHAR));
     if (!outBuf) goto rewrite_exit;
@@ -400,7 +387,6 @@ static BOOL DomRecordRewrite(const WCHAR* file, const WCHAR* newline)
         outLen += lstrlenW(outBuf + outLen);
     }
 
-    /* 4) 写临时文件（BOM + UTF-8）再原子替换 */
     cp = WideCharToMultiByte(CP_UTF8, 0, outBuf, (int)outLen, NULL, 0, NULL, NULL);
     if (cp <= 0) goto rewrite_exit;
     utf8 = (LPSTR)HeapAlloc(GetProcessHeap(), 0, (size_t)cp + 3);
@@ -464,7 +450,6 @@ static void JoinWorker(void* pv)
                        flags);
     LogJoinResult(rc, L"加域");
     if (rc != NERR_Success && renamed) {
-        /* 加域失败：回滚计算机名，保持原状（重启前改名未生效，再改回即取消） */
         if (SetComputerNameExW(ComputerNamePhysicalDnsHostname, oldName))
             PostLog(L"已还原原计算机名\"%s\"，本机保持未加域、未改名状态。", oldName);
         else
@@ -1216,7 +1201,6 @@ static LRESULT CALLBACK NetTestProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
         WCHAR cls[32];
         GetClassNameW(ctl, cls, 32);
         if (lstrcmpiW(cls, L"edit") == 0) {
-            /* 只读编辑框（ES_READONLY 走 STATIC 消息）：与普通输入框同款配色 */
             SetBkColor(dc, GUI_COLOR_PANEL);
             SetTextColor(dc, GUI_COLOR_TEXT);
             return (LRESULT)GuiPanelBrush();
@@ -1308,7 +1292,6 @@ static void DefPolicyWorker(void* pv)
 
     PostLog(L"—— 默认策略 ——");
 
-    /* 原「先删后写」代码删的是写错路径（Windows\NTCurrentVersion）下的值，实际不生效，已删除 */
     if (p->waitNet)
         DefPolicySet(L"SOFTWARE\\Policies\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon",
                      L"SyncForegroundPolicy", 0,
@@ -1338,8 +1321,6 @@ static void DefPolicyWorker(void* pv)
     HeapFree(GetProcessHeap(), 0, p);
 }
 
-/* ncpa.cpl/firewall.cpl 经 control.exe 宿主启动：提权进程直接 ShellExecute .cpl
- * 在 Win11 上报错误 31（ERROR_GEN_FAILURE） */
 static void OpenNcpa(void)
 {
     HINSTANCE rc = ShellOpenSys(NULL, L"control.exe", L"ncpa.cpl");
@@ -1592,7 +1573,6 @@ void JoinPage_Init(HWND panel)
     GuiButton(panel, IDC_NCFG_RENEW, L"重新获取 IP", 852, 202, 110, 30);
 
     SendMessageW(edtNewName, EM_SETLIMITTEXT, 15, 0);
-    /* 加域/退域后的自动重启默认不勾选：重启会结束所有程序，应由操作者明确选择 */
     Button_SetCheck(GetDlgItem(panel, CHK_DOM_REBOOT), BST_UNCHECKED);
 
     SetDlgItemTextW(panel, EDT_DOM_DOMAIN, cfg.domain);
@@ -1606,7 +1586,6 @@ void JoinPage_Init(HWND panel)
 
 void JoinPage_ActivateLog(void)
 {
-    /* 启动期提醒等需要定向到系统加域页日志（默认活跃日志）时调用 */
     SetActiveLog(hLog);
 }
 
@@ -1705,7 +1684,6 @@ void JoinPage_Command(int id, int code)
             return;
         }
         if (StrEmpty(p->newName)) {
-            /* 计算机名留空 = 不改名，直接以当前计算机名加域 */
             GetLocalName(p->newName, 64);
             if (StrEmpty(p->newName)) {
                 MessageBoxW(pnl,

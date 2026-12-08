@@ -12,16 +12,12 @@ static const WCHAR MAIN_CLASS[]  = L"WinOpsMainWnd";
 static const WCHAR PANEL_CLASS[] = L"WinOpsPanel";
 
 #define IDC_MAIN_TAB 100
-#define IDC_MAIN_ABOUT 1600   /* 页签栏右侧常驻「关于工具」按钮（避开 200~1499 页 ID 段） */
+#define IDC_MAIN_ABOUT 1600   
 
 #define APP_CLIENT_W 1040
 #define APP_CLIENT_H 724
 #define MAIN_STYLE   (WS_OVERLAPPEDWINDOW & ~WS_THICKFRAME & ~WS_MAXIMIZEBOX)
 
-/* 单实例：互斥体放在 Local\ 会话命名空间——每个登录会话各允许一份，
- * 同会话内第二次启动不再开新窗口，而是唤醒已运行的实例。
- * 已有实例尚未建好窗口时最多等待 5 秒；超时仍无窗口（互斥体被其他进程占用等）
- * 则照常启动，避免程序被同名对象占位而永远打不开。 */
 #define SINGLE_INSTANCE_MUTEX L"Local\\WinOpsTool_SingleInstance_7E3F5A2C-9B14-4D6A-8C25-0F1B2D3E4A70"
 
 static HWND g_tab;
@@ -51,7 +47,6 @@ static void ForceForeground(HWND hwnd)
     DWORD myTid = GetCurrentThreadId();
 
     if (SetForegroundWindow(hwnd)) return;
-    /* 前台锁定导致置前失败：借用前台线程的输入队列后再置前 */
     if (fgTid && fgTid != myTid && AttachThreadInput(myTid, fgTid, TRUE)) {
         BringWindowToTop(hwnd);
         SetForegroundWindow(hwnd);
@@ -67,10 +62,8 @@ static void ActivateRunningInstance(void)
 
     if (!hwnd) return;
     GetWindowThreadProcessId(hwnd, &pid);
-    /* 把自己的前台权限授予已有实例，便于其自行置前 */
     if (pid) AllowSetForegroundWindow(pid);
     if (PostMessageW(hwnd, WM_APP_ACTIVATE, 0, 0)) return;
-    /* 消息发不过去（完整性级别不同等）：直接跨进程恢复窗口 */
     ShowWindowAsync(hwnd, IsIconic(hwnd) ? SW_RESTORE : SW_SHOW);
     SetForegroundWindow(hwnd);
 }
@@ -125,7 +118,6 @@ static LRESULT CALLBACK PanelProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPa
         WCHAR cls[32];
         GetClassNameW(ctl, cls, 32);
         if (lstrcmpiW(cls, L"edit") == 0) {
-            /* 只读编辑框（ES_READONLY 走 STATIC 消息）：与普通输入框同款配色 */
             SetBkColor(dc, GUI_COLOR_PANEL);
             SetTextColor(dc, GUI_COLOR_TEXT);
             return (LRESULT)GuiPanelBrush();
@@ -223,7 +215,6 @@ static LRESULT CALLBACK MainProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
     }
 
     case WM_APP_ACTIVATE: {
-        /* 第二次启动：主窗口从最小化恢复并置前；若正开着子窗口（网络测试等），一并恢复 */
         HWND popup = GetLastActivePopup(hwnd);
         ShowWindow(hwnd, IsIconic(hwnd) ? SW_RESTORE : SW_SHOW);
         if (popup && popup != hwnd && IsIconic(popup)) ShowWindow(popup, SW_RESTORE);
@@ -259,7 +250,6 @@ static LRESULT CALLBACK MainProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
     }
 
     case WM_CLOSE:
-        /* 任务进行中关窗会直接结束工作线程：先确认，避免误关 */
         if (UiBusy() &&
             MessageBoxW(hwnd,
                 L"有任务正在执行，此时关闭会直接中断它（已做的改动不会回滚）。\n\n"
@@ -295,7 +285,6 @@ static void CreateControls(HWND hwnd)
     SendMessageW(g_tab, WM_SETFONT, (WPARAM)GuiFont(), TRUE);
     TabCtrl_SetItemSize(g_tab, Scale(128), Scale(28));
 
-    /* 页签栏右端常驻「关于工具」（v0.0.44 自运维报告页内移出） */
     g_aboutBtn = GuiButton(hwnd, IDC_MAIN_ABOUT, L"关于工具", 0, 0, Scale(90), Scale(26));
 
     for (i = 0; i < PAGE_COUNT; i++) {
@@ -333,7 +322,6 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE hPrev, PWSTR lpCmdLine, int nShow
 
     g_hInstanceMutex = CreateMutexW(NULL, TRUE, SINGLE_INSTANCE_MUTEX);
     if (g_hInstanceMutex && GetLastError() == ERROR_ALREADY_EXISTS) {
-        /* 已有实例在运行：唤醒它，本进程退出（不碰配置与数据文件，避免并发） */
         ActivateRunningInstance();
         CloseHandle(g_hInstanceMutex);
         g_hInstanceMutex = NULL;
@@ -380,8 +368,6 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE hPrev, PWSTR lpCmdLine, int nShow
     ShowWindow(hwnd, nShow);
     UpdateWindow(hwnd);
 
-    /* 登录账户提醒：当前登录用户非内置 Administrator 时输出引导。
-     * 提醒定向到系统加域页日志（默认显示页）。 */
     {
         WCHAR acc[64];
         JoinPage_ActivateLog();
