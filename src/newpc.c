@@ -1632,10 +1632,8 @@ void NewPcPage_Init(HWND panel)
     GuiButton(panel, IDC_NP_WIFI_CONNECT, L"连接默认WiFi", 860, 24, 130, GUI_CTL_H);
 
     ghPs = GuiGroup(panel, 0, L"策略调整", 12, 72, 1010, 56);
-    GuiLabel(panel, 0, L"UAC 权限：", 26, 94, 80, 18);
-    GuiButton(panel, IDC_NP_UAC_DEF, L"默认提醒 UAC 权限", 110, 88, 165, GUI_CTL_H);
-    GuiLabel(panel, 0, L"PowerShell 策略：", 300, 94, 112, 18);
-    GuiButton(panel, IDC_NP_PS_SET, L"修改 PowerShell 推荐策略", 420, 88, 190, GUI_CTL_H);
+    GuiButton(panel, IDC_NP_UAC_DEF, L"默认提醒 UAC 权限", 26, 88, 165, GUI_CTL_H);
+    GuiButton(panel, IDC_NP_PS_SET, L"修改 PowerShell 推荐策略", 205, 88, 190, GUI_CTL_H);
 
     ghMigrate = GuiGroup(panel, 0, L"用户文件迁移", 12, 136, 1010, 56);
     GuiLabel(panel, 0, L"目标盘符：", 26, 160, 72, 18);
