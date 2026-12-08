@@ -315,7 +315,7 @@ static LRESULT CALLBACK AboutProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPa
         SendDlgItemMessageW(hwnd, AB_ICO, STM_SETICON, (WPARAM)ico, 0);
 
         MkStatic(hwnd, AB_ST_CUR, cur, 64, 17, 260, 16, 0);
-        g_latest = MkStatic(hwnd, AB_ST_LATEST, L"最新版本   检测中…", 64, 33, 260, 16, 0);
+        g_latest = MkStatic(hwnd, AB_ST_LATEST, L"最新版本 检测中…", 64, 33, 260, 16, 0);
         MkStatic(hwnd, AB_ST_DESC,
                  L"面向企业 IT 支持的绿色单文件运维工具\n"
                  L"（纯 C + Win32 API，零第三方库、零运行时依赖），\n"
@@ -338,13 +338,13 @@ static LRESULT CALLBACK AboutProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPa
         WCHAR txt[320];
         switch (wParam) {
         case 0:
-            wsprintfW(txt, L"最新版本   v%s（已是最新）", s ? s : L"?");
+            wsprintfW(txt, L"最新版本 v%s（已是最新）", s ? s : L"?");
             break;
         case 1:
-            wsprintfW(txt, L"最新版本   v%s（可更新）", s ? s : L"?");
+            wsprintfW(txt, L"最新版本 v%s（可更新）", s ? s : L"?");
             break;
         default:
-            wsprintfW(txt, L"最新版本   检测失败：%s", s ? s : L"未知错误");
+            wsprintfW(txt, L"最新版本 检测失败：%s", s ? s : L"未知错误");
             break;
         }
         SetWindowTextW(g_latest, txt);
