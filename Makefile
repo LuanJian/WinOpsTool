@@ -12,13 +12,13 @@ WINDRES = x86_64-w64-mingw32-windres
 
 SRC     = src/main.c src/gui.c src/util.c src/config.c src/join.c \
           src/fix.c src/sysmgmt.c src/report.c src/newpc.c src/softmgr.c \
-          src/pcicon.c src/drvpage.c
+          src/pcicon.c src/drvpage.c src/about.c
 HEADERS = src/util.h src/gui.h src/pages.h src/config.h src/version.h
 CFLAGS  = -Os -Wall -Wextra -Wno-unused-parameter -Wno-cast-function-type \
           -D_WIN32_WINNT=0x0601 -DUNICODE -D_UNICODE \
           -municode -mwindows
 LDLIBS  = -lcomctl32 -lcomdlg32 -lshell32 -ladvapi32 -lws2_32 -liphlpapi \
-          -lnetapi32 -ldnsapi -lgdi32 -lole32 -lsetupapi -lcfgmgr32
+          -lnetapi32 -ldnsapi -lgdi32 -lole32 -lsetupapi -lcfgmgr32 -lwinhttp
 LDFLAGS = -static -static-libgcc -s
 
 TARGET  = dist/WinOpsTool.exe

@@ -47,6 +47,7 @@
 | 0.0.39 | 2026-11-26 | **新增「驱动管理」页**（页签 6→7）：SetupDi 设备枚举（异常红字）、第三方驱动包（oem*.inf）枚举/属性/卸载（先 `pnputil /export-driver` 备份，**备份失败不卸载**）；驱动导出/导入支持 zip/cab（PowerShell `Expand-Archive` / `expand.exe`）；运维报告新增启动模式/SecureBoot/TPM；链接库加 setupapi/cfgmgr32。 |
 | 0.0.40~0.0.41 | 2026-12-01~02 | 驱动管理页调整：移除独立日志区（操作日志统一写新机配置页日志区 `NewPcPage_ActivateLog`）；驱动导出/导入按钮移入本页（代码整块迁入 drvpage.c）。 |
 | 0.0.42 | 2026-12-02 | **安全增强**：新增 `CmdSafeStr` 命令行参数校验（拒绝 `& \| < > " ^ % !` 与控制字符），接线 WiFi 导出/连接 ssid、w32tm NTP、netsh DNS 四处注入面；README 七章重写为安全说明。 |
+| 0.0.43 | 2026-12-08 | 新增「关于工具」：运维报告页右上加按钮，弹窗显示应用图标/当前版本/仓库地址与**检查更新**——手动触发，WinHTTP 请求 GitHub API `releases/latest`（UA 必需、超时 10s、无 JSON 库字符串定位 `tag_name`），与本地版本逐段比较；发现新版弹窗提示并可一键打开发布页，失败注明原因（无网络/超时/403 限频）。新增 `src/about.c`，链接库加 `-lwinhttp`。 |
 
 ## 非功能变更记录（不占版本号）
 

@@ -4,8 +4,8 @@
 
 | | |
 |---|---|
-| 最后更新 | 2026-12-02 |
-| 当前版本 | **0.0.42**（标题栏显示，版本规则与更新日志见 [CHANGELOG.md](CHANGELOG.md)） |
+| 最后更新 | 2026-12-08 |
+| 当前版本 | **0.0.43**（标题栏显示，版本规则与更新日志见 [CHANGELOG.md](CHANGELOG.md)） |
 | 体积 | 单 exe 约 **259KB**（src/ 共 18 个源文件，约 12000 行） |
 | 依赖 | 无（仅调用 Windows 系统自带 DLL） |
 | 权限 | 双击即提权（内嵌管理员 UAC 清单） |
@@ -99,7 +99,7 @@
 
 ### 7. 运维报告
 
-页面极简：顶部主按钮**生成运维报告**（资产信息/安全基线检查/电池健康/BitLocker 状态均已并入或移除）+ **事件查看器**按钮（v0.0.31 自故障修复页快捷入口移入，直开 eventvwr.msc 供对照报告排查系统日志，结果记入本页日志），下方整页日志区——报告全文在日志里输出，无独立状态标签。
+页面顶部：主按钮**生成运维报告**（资产信息/安全基线检查/电池健康/BitLocker 状态均已并入或移除）+ **事件查看器**按钮（v0.0.31 自故障修复页快捷入口移入，直开 eventvwr.msc 供对照报告排查系统日志，结果记入本页日志）+ **关于工具**按钮（v0.0.43，贴按钮行右缘，随窗口宽度移动；弹出「关于 WinOpsTool」窗口：应用图标/标题/当前版本/仓库地址/**检查更新**），下方整页日志区——报告全文在日志里输出，无独立状态标签。
 
 - **生成运维报告**（v0.0.13 排版定稿）：报告头部为**顶格主标题** `WinOpsTool 运维信息报告` + 生成时间，各分类以**【分类名】子项标题**依次展开（不再使用居中长横线分隔，消除撕裂感），生成 UTF-8 BOM 报告**写入设备档案 `<工具目录>\Report\<计算机名>.txt`**（段落追加不覆盖，报告全文在日志区输出）。子项顺序：**【资产信息】**（制造商/型号/内存/序列号，CIM 查询）→ **【基础信息】**（版本/主机名/登录用户/**启动模式/SecureBoot/TPM（v0.0.39）**/开机时长/内存/CPU）→ **【域环境】** → **【电池健康】**（powercfg 报告解析 + WMI 兜底 + 更换建议三档；`Report\Battery\` 保留 battery-report.html；无电池记"未检测到电池"；0x422 自动恢复 Power 服务重试）→ **【网络配置】**（**仅显示物理有线网卡与无线网卡**（v0.0.13 过滤隧道/虚拟交换机/回环等），每卡标注 [有线]/[无线] 与状态/IP/网关/DNS/DHCP）→ **【代理与服务】** → **【安全基线体检】**（防火墙双配置文件/UAC/RDP/自动播放/Defender/补丁概况 + 结论）
 - **BitLocker 状态已移至系统管理·空间体检**（v0.0.13）：空间体检时检测各分区加密状态——**未加密不输出任何内容**，已加密则标注卷与百分比并提示解密方式；**运维报告不再包含 BitLocker 分节**，报告后的移除加密弹窗随之移除（解密请以管理员执行 `manage-bde -off`）
@@ -184,7 +184,7 @@ make dist                  # 出包 dist/：exe + Config\config.ini(UTF-16)
 1. 安装 MinGW-w64（MSYS2 或独立发行版均可，x86_64 架构），把 `bin` 目录加入 PATH，并保证 `make`（或给 `mingw32-make` 建别名）可用
 2. 双击项目根目录 `build.bat`，或在终端执行 `make dist`
 
-**产物**：`dist/` = `WinOpsTool.exe` + `Config/config.ini`（UTF-16 LE）。`build.bat` 只负责设置 PATH 后调用 `make dist`，Makefile 是唯一构建定义；构建参数 `-Os -s -municode -mwindows -static -static-libgcc`，仅动态链接系统 DLL（comctl32/comdlg32/shell32/advapi32/ws2_32/iphlpapi/netapi32/dnsapi/gdi32/ole32/setupapi/cfgmgr32）。
+**产物**：`dist/` = `WinOpsTool.exe` + `Config/config.ini`（UTF-16 LE）。`build.bat` 只负责设置 PATH 后调用 `make dist`，Makefile 是唯一构建定义；构建参数 `-Os -s -municode -mwindows -static -static-libgcc`，仅动态链接系统 DLL（comctl32/comdlg32/shell32/advapi32/ws2_32/iphlpapi/netapi32/dnsapi/gdi32/ole32/setupapi/cfgmgr32/winhttp）。
 
 **build.bat 环境变量**：工具链/MSYS 目录用 `WINOPS_TOOLCHAIN` / `WINOPS_MSYS` 覆盖；目录不存在时不改 PATH，改用系统 PATH 中的 MinGW-w64。文件须保持 **CRLF 换行**（LF 会让 cmd 解析错乱、直接报错退出）。
 
@@ -207,6 +207,7 @@ WinOpsTool/
 │   ├── fix.c         故障修复（系统服务含清空打印队列 / 时间同步 / hosts 文件 / 常见问题）
 │   ├── pcicon.c      此电脑图标管理（扫描/隐藏/恢复/添加自定义项，弹窗交互）
 │   ├── drvpage.c     驱动管理页（设备枚举/驱动包列表/设备属性/驱动包卸载）
+│   ├── about.c       关于工具弹窗（版本信息/检查更新，WinHTTP 查 GitHub Releases）
 │   ├── sysmgmt.c     系统管理页（系统维护：启动项 / 磁盘清理，单页）
 │   ├── newpc.c       新机配置页（基础备份[浏览器+WiFi]/策略调整/用户文件迁移/环境变量）
 │   ├── report.c      运维报告页（报告/资产/电池/基线/BitLocker，统一写入设备档案）
@@ -308,6 +309,11 @@ WinOpsTool/
 - **启动模式/SecureBoot/TPM（v0.0.39）**：启动模式优先 `GetFirmwareType`（Win8+，`GetProcAddress` 取——`_WIN32_WINNT=0x0601` 下头文件不声明），读不到再看注册表 `PEFirmwareType`（0=BIOS/1=UEFI/2=UEFI CSM）；SecureBoot 读 `SecureBoot\State\UEFISecureBootEnabled`（键不存在=传统 BIOS 或不支持）；TPM 经 PowerShell `root\cimv2\security\microsofttpm` 的 `Win32_Tpm.SpecVersion`（唯一需要 PS 的原因：TPM 无轻量注册表口径，WMI 直连 COM 复杂度不值）。Windows build 号已含在 OsName 的版本串里，不单列。
 - 电池健康（v0.0.6 重写）：报告输出到 **`Report\Battery\battery-report.html`**（顺手清理旧版 Report 根下的同名文件）；HTML 为 UTF-16 LE（跳 FF FE BOM 解析）。**旧版不可用的根因**：解析器找到容量键后只跳过**一个**闭合标签，而报告结构是 `键</td><td>数值`——跳完一个标签后停在 `<td>` 上，取数循环立即结束、永远返回失败，于是所有机器一律误报"未检测到电池"；新解析器逐个跳过键后的全部标签与空白直到文本段再取数（容错 `<b>/<span>` 嵌套与 `&nbsp;` 位置）。健康度=实际/设计×100%；**WMI 兜底**：报告生成失败/读取失败/解析不到容量时改查 `root\wmi`（BatteryStaticData.DesignedCapacity 与 BatteryFullChargedCapacity，多电池累加，输出 DESIGN=/FULL= 标记行后解析）；数据来源（报告/WMI）在日志与档案注明；0x422=Power 服务被禁用时自动恢复启动类型并重试一次。
 - 安全基线（v0.0.6）：检查项逐条经 `BlBoth`（日志+档案双写）与 `BlBodyRaw`（Defender/补丁原始输出）累积到正文，结论后整段 `DeviceAppend(L"安全基线体检", ...)` 写入设备档案。
+
+**about.c（关于工具 + 检查更新，v0.0.43 新增）**
+- 入口 `About_Open(main)`：自建模态窗口（类 `WinOpsAbout`，禁主窗 + 局部消息循环，风格同 pcicon.c），单例防重开；内容 = 应用图标 + 标题 + 当前版本（`version.h` 三段宏动态拼接）+ 仓库地址 + 状态行 + 检查更新/打开发布页/关闭按钮。
+- **检查更新仅手动触发**（点按钮才联网，无任何后台自动检测）：worker 线程经 WinHTTP 同步请求 GitHub API `releases/latest`（UA `WinOpsTool/x.y.z`——GitHub API 必需，超时 10s，HTTPS，动态链接系统 winhttp.dll），从响应体定位 `"tag_name":"vX.Y.Z"` 提取远端版本号（无 JSON 库），与本地版本逐段数字比较。
+- 结果经 `WM_APP_UPDATE`（`WM_APP+8`）回传弹窗：已是最新 / 发现新版本（显示远端版本号并出现「打开发布页」按钮，跳 Releases 页下载）/ 失败（无网络/超时/非 200 如 403 限频，注明原因）。结果串为 HeapAlloc，接收方释放；弹窗提前关闭时 PostMessage 失败、串泄漏一次（量级数十字节，接受）。
 
 **softmgr.c（软件管理）**
 - 依赖 winget 的操作统一经 `SmEnsureWinget` 前置：未装则弹窗确认后补装（先 VCLibs、再 aka.ms/getwinget 侧载；v0.0.38 起需用户确认，取消则中止），成功后继续原操作；**探测（winget --version）与补装（v0.0.7）均以登录用户身份执行**——winget 别名在用户 PATH 的 WindowsApps 下，提权管理员环境未必可见，且探测口径必须与执行口径一致；补装 PowerShell 中的下载目录为 C 侧 LoggedTempPath 拼入的单引号字面量（PS 内字符串一律单引号，路径含空格安全）。

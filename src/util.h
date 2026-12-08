@@ -13,6 +13,7 @@
 #define WM_APP_DONE    (WM_APP + 4)
 #define WM_APP_PKGLIST (WM_APP + 5)
 #define WM_APP_ACTIVATE  (WM_APP + 7)   /* 单实例：唤醒已运行实例（从最小化恢复并置前） */
+#define WM_APP_UPDATE    (WM_APP + 8)   /* 检查更新结果回传关于弹窗（wp=0 最新/1 新版/2 失败，lp=HeapAlloc 串） */
 
 #define ID_DOMAIN_BASE 200
 #define ID_TOOL_BASE   500
