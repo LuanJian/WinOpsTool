@@ -23,7 +23,6 @@
 enum {
     IDC_DOM_REFRESH = ID_DOMAIN_BASE,
     IDC_DOM_GPUPDATE,
-    IDC_DOM_DEFPOLICY,
     IDC_DOM_JOIN,
     IDC_DOM_UNJOIN,
     IDC_DOM_ENABLEADMIN,
@@ -1256,71 +1255,6 @@ static void NetTest_Open(HWND main)
     UpdateWindow(g_ntWnd);
 }
 
-static void DefPolicySet(const WCHAR* keyPath, const WCHAR* valueName, DWORD val,
-                         const WCHAR* desc, int* applied)
-{
-    HKEY k;
-    DWORD cur = 0, sz = sizeof(cur);
-
-    if (RegCreateKeyExW(HKEY_LOCAL_MACHINE, keyPath, 0, NULL, 0,
-                        KEY_SET_VALUE | KEY_QUERY_VALUE, NULL, &k, NULL) != ERROR_SUCCESS) {
-        PostLog(L"× %s：无法写入注册表键 %s（%lu）", desc, keyPath, GetLastError());
-        return;
-    }
-    if (RegSetValueExW(k, valueName, 0, REG_DWORD, (const BYTE*)&val, sizeof(val)) != ERROR_SUCCESS) {
-        PostLog(L"× %s：写入 %s 失败（%lu）", desc, valueName, GetLastError());
-        RegCloseKey(k);
-        return;
-    }
-    RegCloseKey(k);
-    if (RegGetValueW(HKEY_LOCAL_MACHINE, keyPath, valueName,
-                     RRF_RT_REG_DWORD, NULL, &cur, &sz) == ERROR_SUCCESS)
-        PostLog(L"√ %s：HKLM\\%s\\%s = %lu（已回读确认）", desc, keyPath, valueName, cur);
-    else
-        PostLog(L"√ %s：HKLM\\%s\\%s = %lu", desc, keyPath, valueName, (unsigned long)val);
-    (*applied)++;
-}
-
-typedef struct {
-    BOOL waitNet, firstAnim, hideWelcome, guestAuth;
-} DefPolicyParams;
-
-static void DefPolicyWorker(void* pv)
-{
-    DefPolicyParams* p = (DefPolicyParams*)pv;
-    int applied = 0;
-
-    PostLog(L"—— 默认策略 ——");
-
-    if (p->waitNet)
-        DefPolicySet(L"SOFTWARE\\Policies\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon",
-                     L"SyncForegroundPolicy", 0,
-                     L"总是等待网络 -> 已禁用", &applied);
-
-    if (p->firstAnim)
-        DefPolicySet(L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System",
-                     L"EnableFirstLogonAnimation", 0,
-                     L"显示首次登录动画 -> 已禁用", &applied);
-
-    if (p->hideWelcome)
-        DefPolicySet(L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer",
-                     L"NoWelcomeScreen", 1,
-                     L"登录时不显示欢迎屏幕 -> 已启用", &applied);
-
-    if (p->guestAuth)
-        DefPolicySet(L"SOFTWARE\\Policies\\Microsoft\\Windows\\NetworkProvider\\LanmanWorkstations",
-                     L"AllowInsecureGuestAuth", 1,
-                     L"启用不安全的来宾登录 -> 已启用", &applied);
-
-    PostLog(L"默认策略完成：%d 项已执行。", applied);
-    if (applied > 0)
-        RunCmdLog(L"gpupdate /force");
-    else
-        PostLog(L"本次无策略写入，跳过刷新组策略。");
-    PostDone(applied > 0, applied > 0 ? L"默认策略已应用" : L"默认策略未执行");
-    HeapFree(GetProcessHeap(), 0, p);
-}
-
 static void OpenNcpa(void)
 {
     HINSTANCE rc = ShellOpenSys(NULL, L"control.exe", L"ncpa.cpl");
@@ -1559,8 +1493,7 @@ void JoinPage_Init(HWND panel)
     GuiButton(panel, IDC_DOM_UNJOIN, L"退出域", 261, 116, 110, 30);
     GuiButton(panel, IDC_DOM_ENABLEADMIN, L"启用本地管理员", 381, 116, 140, 30);
     GuiButton(panel, IDC_DOM_COMPMGMT, L"计算机管理", 531, 116, 125, 30);
-    GuiButton(panel, IDC_DOM_DEFPOLICY, L"默认策略", 666, 116, 105, 30);
-    GuiButton(panel, IDC_DOM_GPUPDATE, L"刷新组策略", 781, 116, 115, 30);
+    GuiButton(panel, IDC_DOM_GPUPDATE, L"刷新组策略", 666, 116, 115, 30);
 
     ghNet = GuiGroup(panel, 0, L"网络体检", 12, 176, 1010, 78);
     GuiButtonPrimary(panel, IDC_DIAG_RUN, L"网络体检", 26, 202, 105, 30);
@@ -1608,42 +1541,6 @@ void JoinPage_Command(int id, int code)
     case IDC_DOM_GPUPDATE:
         StartDom(GpUpdateWorker, NULL, L"正在刷新组策略...");
         break;
-
-    case IDC_DOM_DEFPOLICY: {
-        DefPolicyParams* dp;
-        BOOL w  = (IniGetInt(L"policy", L"waitNetwork",         0) == 0);
-        BOOL fa = (IniGetInt(L"policy", L"firstLogonAnimation", 0) == 0);
-        BOOL hw = (IniGetInt(L"policy", L"hideWelcomeScreen",   0) == 0);
-        BOOL ga = (IniGetInt(L"policy", L"insecureGuestAuth",   0) == 0);
-        WCHAR msg[1200];
-
-        if (!w && !fa && !hw && !ga) {
-            MessageBoxW(pnl,
-                L"config.ini [policy] 四项开关均为 1（全部跳过），无可执行项。\n"
-                L"请将需要执行的项改为 0 后再试。",
-                APP_TITLE, MB_ICONWARNING);
-            return;
-        }
-        StringCchPrintfW(msg, 1200,
-            L"将按 config.ini [policy] 开关执行以下本地组策略等效设置：\n\n"
-            L"1. 计算机启动和登录时总是等待网络 → 已禁用%s\n"
-            L"2. 显示首次登录动画 → 已禁用%s\n"
-            L"3. 登录时不显示欢迎屏幕 → 已启用%s\n"
-            L"4. Lanman 工作站·启用不安全的来宾登录 → 已启用%s\n\n"
-            L"开关参数：0=执行该项，1=跳过该项（标记\"跳过\"的项不改动）。\n"
-            L"登录类设置在下次登录生效。\n\n确定执行吗？",
-            w  ? L"" : L"（waitNetwork=1，跳过）",
-            fa ? L"" : L"（firstLogonAnimation=1，跳过）",
-            hw ? L"" : L"（hideWelcomeScreen=1，跳过）",
-            ga ? L"" : L"（insecureGuestAuth=1，跳过）");
-        if (MessageBoxW(pnl, msg, L"确认应用默认策略",
-                        MB_OKCANCEL | MB_ICONQUESTION) != IDOK) return;
-        dp = (DefPolicyParams*)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof(DefPolicyParams));
-        if (!dp) return;
-        dp->waitNet = w; dp->firstAnim = fa; dp->hideWelcome = hw; dp->guestAuth = ga;
-        StartDom(DefPolicyWorker, dp, L"正在应用默认策略...");
-        break;
-    }
 
     case IDC_DOM_ENABLEADMIN: {
         AppConfig* cfg = (AppConfig*)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof(AppConfig));

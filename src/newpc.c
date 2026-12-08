@@ -24,6 +24,7 @@ enum {
     IDC_NP_ENV_VIEW,
     IDC_NP_PS_SET,
     IDC_NP_UAC_DEF,
+    IDC_NP_DEFPOLICY,
     CMB_NP_MIG_DRIVE,
 
     IDC_NP_MIG_RUN,
@@ -1278,6 +1279,71 @@ static void UacWorker(void* pv)
     HeapFree(GetProcessHeap(), 0, p);
 }
 
+static void DefPolicySet(const WCHAR* keyPath, const WCHAR* valueName, DWORD val,
+                         const WCHAR* desc, int* applied)
+{
+    HKEY k;
+    DWORD cur = 0, sz = sizeof(cur);
+
+    if (RegCreateKeyExW(HKEY_LOCAL_MACHINE, keyPath, 0, NULL, 0,
+                        KEY_SET_VALUE | KEY_QUERY_VALUE, NULL, &k, NULL) != ERROR_SUCCESS) {
+        PostLog(L"× %s：无法写入注册表键 %s（%lu）", desc, keyPath, GetLastError());
+        return;
+    }
+    if (RegSetValueExW(k, valueName, 0, REG_DWORD, (const BYTE*)&val, sizeof(val)) != ERROR_SUCCESS) {
+        PostLog(L"× %s：写入 %s 失败（%lu）", desc, valueName, GetLastError());
+        RegCloseKey(k);
+        return;
+    }
+    RegCloseKey(k);
+    if (RegGetValueW(HKEY_LOCAL_MACHINE, keyPath, valueName,
+                     RRF_RT_REG_DWORD, NULL, &cur, &sz) == ERROR_SUCCESS)
+        PostLog(L"√ %s：HKLM\\%s\\%s = %lu（已回读确认）", desc, keyPath, valueName, cur);
+    else
+        PostLog(L"√ %s：HKLM\\%s\\%s = %lu", desc, keyPath, valueName, (unsigned long)val);
+    (*applied)++;
+}
+
+typedef struct {
+    BOOL waitNet, firstAnim, hideWelcome, guestAuth;
+} DefPolicyParams;
+
+static void DefPolicyWorker(void* pv)
+{
+    DefPolicyParams* p = (DefPolicyParams*)pv;
+    int applied = 0;
+
+    PostLog(L"—— 推荐组策略 ——");
+
+    if (p->waitNet)
+        DefPolicySet(L"SOFTWARE\\Policies\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon",
+                     L"SyncForegroundPolicy", 0,
+                     L"总是等待网络 -> 已禁用", &applied);
+
+    if (p->firstAnim)
+        DefPolicySet(L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System",
+                     L"EnableFirstLogonAnimation", 0,
+                     L"显示首次登录动画 -> 已禁用", &applied);
+
+    if (p->hideWelcome)
+        DefPolicySet(L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer",
+                     L"NoWelcomeScreen", 1,
+                     L"登录时不显示欢迎屏幕 -> 已启用", &applied);
+
+    if (p->guestAuth)
+        DefPolicySet(L"SOFTWARE\\Microsoft\\Windows\\NetworkProvider\\LanmanWorkstations",
+                     L"AllowInsecureGuestAuth", 1,
+                     L"启用不安全的来宾登录 -> 已启用", &applied);
+
+    PostLog(L"推荐组策略完成：%d 项已执行。", applied);
+    if (applied > 0)
+        RunCmdLog(L"gpupdate /force");
+    else
+        PostLog(L"本次无策略写入，跳过刷新组策略。");
+    PostDone(applied > 0, applied > 0 ? L"推荐组策略已应用" : L"推荐组策略未执行");
+    HeapFree(GetProcessHeap(), 0, p);
+}
+
 typedef struct {
     WCHAR drive[8];
     BOOL  restore;
@@ -1634,8 +1700,9 @@ void NewPcPage_Init(HWND panel)
     ghPs = GuiGroup(panel, 0, L"策略调整", 12, 72, 1010, 56);
     GuiButton(panel, IDC_NP_UAC_DEF, L"默认提醒 UAC 权限", 26, 88, 165, GUI_CTL_H);
     GuiButton(panel, IDC_NP_PS_SET, L"修改 PowerShell 推荐策略", 205, 88, 190, GUI_CTL_H);
+    GuiButton(panel, IDC_NP_DEFPOLICY, L"推荐组策略", 409, 88, 115, GUI_CTL_H);
 
-    ghMigrate = GuiGroup(panel, 0, L"用户文件迁移", 12, 136, 1010, 56);
+    ghMigrate = GuiGroup(panel, 0, L"文件迁移", 12, 136, 1010, 56);
     GuiLabel(panel, 0, L"目标盘符：", 26, 160, 72, 18);
     cmbMigDrive = GuiCombo(panel, CMB_NP_MIG_DRIVE, 102, 154, 60, 200);
     for (i = 0; i < 3; i++) {
@@ -1866,6 +1933,42 @@ void NewPcPage_Command(int id, int code)
             StartNp(UacWorker, p);
         }
         break;
+
+    case IDC_NP_DEFPOLICY: {
+        DefPolicyParams* dp;
+        BOOL w  = (IniGetInt(L"policy", L"waitNetwork",         0) == 0);
+        BOOL fa = (IniGetInt(L"policy", L"firstLogonAnimation", 0) == 0);
+        BOOL hw = (IniGetInt(L"policy", L"hideWelcomeScreen",   0) == 0);
+        BOOL ga = (IniGetInt(L"policy", L"insecureGuestAuth",   0) == 0);
+        WCHAR msg[1200];
+
+        if (!w && !fa && !hw && !ga) {
+            MessageBoxW(pnl,
+                L"config.ini [policy] 四项开关均为 1（全部跳过），无可执行项。\n"
+                L"请将需要执行的项改为 0 后再试。",
+                APP_TITLE, MB_ICONWARNING);
+            return;
+        }
+        StringCchPrintfW(msg, 1200,
+            L"将按 config.ini [policy] 开关执行以下本地组策略等效设置：\n\n"
+            L"1. 计算机启动和登录时总是等待网络 → 已禁用%s\n"
+            L"2. 显示首次登录动画 → 已禁用%s\n"
+            L"3. 登录时不显示欢迎屏幕 → 已启用%s\n"
+            L"4. Lanman 工作站·启用不安全的来宾登录 → 已启用%s\n\n"
+            L"开关参数：0=执行该项，1=跳过该项（标记\"跳过\"的项不改动）。\n"
+            L"登录类设置在下次登录生效。\n\n确定执行吗？",
+            w  ? L"" : L"（waitNetwork=1，跳过）",
+            fa ? L"" : L"（firstLogonAnimation=1，跳过）",
+            hw ? L"" : L"（hideWelcomeScreen=1，跳过）",
+            ga ? L"" : L"（insecureGuestAuth=1，跳过）");
+        if (MessageBoxW(pnl, msg, L"确认应用推荐组策略",
+                        MB_OKCANCEL | MB_ICONQUESTION) != IDOK) return;
+        dp = (DefPolicyParams*)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof(DefPolicyParams));
+        if (!dp) return;
+        dp->waitNet = w; dp->firstAnim = fa; dp->hideWelcome = hw; dp->guestAuth = ga;
+        StartNp(DefPolicyWorker, dp);
+        break;
+    }
 
 
     case IDC_NP_MIG_RUN:

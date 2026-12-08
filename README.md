@@ -5,7 +5,7 @@
 | | |
 |---|---|
 | 最后更新 | 2026-12-08 |
-| 当前版本 | **0.0.52**（标题栏显示，版本规则与更新日志见 [CHANGELOG.md](CHANGELOG.md)） |
+| 当前版本 | **0.0.53**（标题栏显示，版本规则与更新日志见 [CHANGELOG.md](CHANGELOG.md)） |
 | 体积 | 单 exe 约 **259KB**（src/ 共 18 个源文件，约 12000 行） |
 | 依赖 | 无（仅调用 Windows 系统自带 DLL） |
 | 权限 | 双击即提权（内嵌管理员 UAC 清单） |
@@ -29,7 +29,7 @@
   - **完成后自动重启默认不勾选**（v0.0.38 起）；勾选后重启倒计时 30 秒（期间可用 `shutdown /a` 取消）；"退域时同时删除域内计算机账户"位于其右侧
   - **启用本地管理员**：一键启用本机内置管理员（v0.0.38 起按本机账户 SID 末段 500 查出真实账户名，账户被改名时不再写死 Administrator；`NetUserSetInfo` 清除禁用标志）；密码取自 config.ini `[domain] adminPassword`，**留空 = 只启用不设密码**；执行结果与"配置中是否存在密码、是否生效"均输出到日志区
   - **计算机管理**（v0.0.30 由"本地用户和组"更名，改开 compmgmt.msc；本地用户和组子节点含在内）
-  - 按钮行顺序（v0.0.10 调整）：**当前状态** · **加入域**（主按钮）· **退出域** · **启用本地管理员** · 计算机管理 · 默认策略 · **刷新组策略**（`gpupdate /force`）
+  - 按钮行顺序（v0.0.10 调整，v0.0.53 移除"默认策略"）：**当前状态** · **加入域**（主按钮）· **退出域** · **启用本地管理员** · 计算机管理 · **刷新组策略**（`gpupdate /force`）；「默认策略」已移至新机配置页并更名「推荐组策略」
 - **网络体检**（单行按钮 + 整页日志，组高为单行标准 56）：
   - 一键体检：网卡/IP/网关/DNS、Ping 外网、公司域名解析、**域 SRV 记录**、域控定位与连通性、端口连通性、**VPN 虚拟网卡识别**、代理、关键服务
   - **VPN/代理原因定位**：体检自动识别常见 VPN 虚拟网卡（WireGuard/OpenVPN/AnyConnect/Pulse/深信服/EasyConnect/Fortinet/GlobalProtect/L2TP/SSTP/PPP 拨号等，按网卡名/描述关键字与适配器类型匹配，发现时列出名称、状态与 IP）；系统代理启用时**测试代理服务器 TCP 连通性**（解析 `host:port` 与 `http=host:port;…` 两种格式，代理进程未运行会明确标 × 并说明"所有网页都打不开"的原因），并输出 **ProxyOverride 例外列表**；体检结论处：检测到代理或 VPN 时追加提示——"部分网站打不开"多与代理/VPN 分流规则、代理进程未运行或证书拦截有关，可先关闭后重试对比
@@ -50,8 +50,8 @@
 - **基础备份**（单行七个控件，结果均输出到日志，无状态标签）：浏览器下拉框（默认 **Microsoft Edge**，宽度仅容纳名称）+ "执行备份 / 备份还原"（Chrome / Edge 收藏夹与密码，**按登录用户口径**定位数据目录，备份存 `工具所在目录\Backup\Browser\主机名_时间戳`；**备份还原的目录选择框自动定位到 `Backup\Browser\` 下最新的备份子目录**，v0.0.11）；WiFi 四项同行——**查看 WiFi 及密码**（**以登录用户身份枚举**全部已存 WiFi（含仅该用户可见的个人配置文件）并逐一 `netsh wlan show profile key=clear` 显示明文密码，兼容中英文系统）、**导出 WiFi 密码**（同口径枚举后含密码导出到 `工具所在目录\Backup\WiFi\主机名_时间戳`，v0.0.11 修复：导出前自动创建时间戳子目录——旧版目录不存在导致 netsh 全部失败；管理员导不出的"仅登录用户可见个人配置文件"自 v0.0.38 起密码查询与导出统一**以登录用户身份**执行，不再有管理员→用户的二次重试）；**导出前弹确认**（XML 含明文密码，v0.0.38）、**导入 WiFi 配置**（选目录批量导入 *.xml，目录选择框自动定位到 `Backup\WiFi\` 最新备份，v0.0.11）、**连接默认WiFi**（未连 WiFi 时按 `[wifi]` ssid/password 直连；已连则仅提示）
 
 > 原"安全基线与加密"已迁到"运维报告"页（v0.0.11 起全部并入"生成运维报告"，无独立按钮）。
-- **策略调整**（单行）：**"默认提醒 UAC 权限"**一键按钮（v0.0.51 移除原"从不通知"，仅保留系统默认提醒级别；注册表直写、有确认弹窗，结果进日志）+ **"修改 PowerShell 推荐策略"**（v0.0.51 移除原级别下拉框，点击直接将执行策略设为推荐值 `RemoteSigned`（LocalMachine），确认后注册表直写、回读确认，结果进日志）。v0.0.52 移除两按钮前的"UAC 权限："/"PowerShell 策略："文字标签，按钮名已自说明
-- **用户文件迁移**（单行）：目标盘符**下拉框**（仅 `D`/`E`/`F` 三个分区，默认 `D`）+ **迁移文件**（六文件夹迁到目标盘 `Users\用户名\`，目录名不变，目标盘不存在时日志报错终止，可恢复默认；**v0.0.38 校验**：迁移前先算六个文件夹的数据量，目标盘剩余空间不足（需留 10% 余量）时不开始；原位置被 OneDrive「已知文件夹备份」接管时终止并提示先关闭备份；先搬文件，全部搬动成功才改注册表指向）+ **恢复默认**（迁回 C 盘）。**驱动导出/导入已移入「驱动管理」页（v0.0.41）**
+- **策略调整**（单行）：**"默认提醒 UAC 权限"**一键按钮（v0.0.51 移除原"从不通知"，仅保留系统默认提醒级别；注册表直写、有确认弹窗，结果进日志）+ **"修改 PowerShell 推荐策略"**（v0.0.51 移除原级别下拉框，点击直接将执行策略设为推荐值 `RemoteSigned`（LocalMachine），确认后注册表直写、回读确认，结果进日志）。v0.0.52 移除两按钮前的"UAC 权限："/"PowerShell 策略："文字标签，按钮名已自说明）+ **"推荐组策略"**（v0.0.53 自系统加域页迁入并按 `[policy]` 开关执行，原「默认策略」更名，日志写本页）。组标题「文件迁移」（v0.0.53 由「用户文件迁移」更名）
+- **文件迁移**（v0.0.53 由「用户文件迁移」更名；单行）：目标盘符**下拉框**（仅 `D`/`E`/`F` 三个分区，默认 `D`）+ **迁移文件**（六文件夹迁到目标盘 `Users\用户名\`，目录名不变，目标盘不存在时日志报错终止，可恢复默认；**v0.0.38 校验**：迁移前先算六个文件夹的数据量，目标盘剩余空间不足（需留 10% 余量）时不开始；原位置被 OneDrive「已知文件夹备份」接管时终止并提示先关闭备份；先搬文件，全部搬动成功才改注册表指向）+ **恢复默认**（迁回 C 盘）。**驱动导出/导入已移入「驱动管理」页（v0.0.41）**
 - **环境变量**：**配置变量**（一键应用 config.ini `[env]`：普通变量直设 + `pathAppend` 向 Path 安全追加、已存在自动跳过；应用前检测系统 Path 已有重复条目并弹窗提醒，确认后**保留首次出现、删除末尾重复**；v0.0.38 起改 Path 前自动把原值备份为 `Backup\Path\Path-年月日-时分秒.reg`（双击可导入还原），备份失败则不改 Path；应用条目与清理结果输出到日志）、**验证变量**（按 `[env] whereCheck` 逐项查询，默认 java/adb/python；统一 `命令名 = 路径` 排版，多命中输出多行，日志不再用 `— where X —` 分隔；v0.0.38 起验证为只读，不再去重或改写 Path（原先每次验证都会写回注册表，不点确认也会动系统配置）；查询结果路径同样去重显示，v0.0.25）、**查看变量**（直接打开系统"环境变量"设置界面）
 
 > 本页= 原故障修复的"浏览器备份/WiFi" + 原系统管理·环境与策略的"环境变量/where/PowerShell 策略/组策略开关" + 原系统管理·系统维护的"安全基线与加密"。where 命令清单改为配置驱动：在 `[env]` 加 `whereCheck=java,adb,python` 即可，后续按需增删。
@@ -145,7 +145,7 @@
 | `[report]` | `reportDir` | （运维报告改写设备档案，此键暂不生效；保留供未来扩展） |
 | `[smb]` | `defaultHost` | **网络测试弹窗"目标地址"输入框**预填值；**留空 = 打开弹窗时输入框为空，每次手动填写**；ping/nslookup/tracert/端口测试 目标为空时拒绝执行并提示填写 |
 | `[cleanup]` | `显示名=路径`（任意多条） | **自定义清理路径清单**：v0.0.6 起无独立按钮，由"扫描可清理"（列体积）与"开始清理"（一并清理，确认弹窗显示条数）自动包含；支持环境变量（`%TEMP%`/`%USERNAME%`/`%APPDATA%`，按登录用户展开）与通配符（`* ?`）；目录清空内容保留目录本身，文件直接删除；占用/权限不足自动静默跳过；删除不可恢复，确认后分发 |
-| `[policy]` | `waitNetwork` / `firstLogonAnimation` / `hideWelcomeScreen` / `insecureGuestAuth` | **"默认策略"按钮**（系统加域页刷新状态右侧）逐项开关，**0=执行该项，1=跳过该项**；点击时弹窗列出将执行/跳过的项，确认后写注册表：①总是等待网络→已禁用（`Policies\Microsoft\Windows NT\CurrentVersion\Winlogon\SyncForegroundPolicy=0`）②首次登录动画→已禁用（`EnableFirstLogonAnimation=0`）③登录时不显示欢迎屏幕→已启用（`Policies\Explorer\NoWelcomeScreen=1`）④不安全来宾登录→已启用（`LanmanWorkstations\AllowInsecureGuestAuth=1`）；**有策略写入时末尾自动执行 `gpupdate /force` 刷新组策略**（v0.0.32，无写入则跳过）；登录类设置下次登录生效 |
+| `[policy]` | `waitNetwork` / `firstLogonAnimation` / `hideWelcomeScreen` / `insecureGuestAuth` | **"推荐组策略"按钮**（v0.0.53 自系统加域页迁入新机配置页「策略调整」，原「默认策略」更名）逐项开关，**0=执行该项，1=跳过该项**；点击时弹窗列出将执行/跳过的项，确认后写注册表：①总是等待网络→已禁用（`Policies\Microsoft\Windows NT\CurrentVersion\Winlogon\SyncForegroundPolicy=0`）②首次登录动画→已禁用（`EnableFirstLogonAnimation=0`）③登录时不显示欢迎屏幕→已启用（`Policies\Explorer\NoWelcomeScreen=1`）④不安全来宾登录→已启用（`LanmanWorkstations\AllowInsecureGuestAuth=1`）；**有策略写入时末尾自动执行 `gpupdate /force` 刷新组策略**（v0.0.32，无写入则跳过）；登录类设置下次登录生效 |
 | `[services]` | `服务名=中文介绍` | 故障修复页"系统服务"清单，可配任意多个（如 `Spooler=打印后台处理程序…`）；**未配置时下拉框为空**（提示进日志），选中服务时介绍输出到日志 |
 | `[fix]` | `ntpServer` | 默认选中的 NTP（直接编辑此项切换，界面不回写） |
 | | `ntpServers` | NTP 下拉框候选清单，逗号分隔（默认 `ntp.aliyun.com,ntp.tencent.com`），可新增或修改 |
@@ -209,7 +209,7 @@ WinOpsTool/
 │   ├── drvpage.c     驱动管理页（设备枚举/驱动包列表/设备属性/驱动包卸载）
 │   ├── about.c       关于工具弹窗（自动检测最新版本 / 直接下载 exe，WinHTTP）
 │   ├── sysmgmt.c     系统管理页（系统维护：启动项 / 磁盘清理，单页）
-│   ├── newpc.c       新机配置页（基础备份[浏览器+WiFi]/策略调整/用户文件迁移/环境变量）
+│   ├── newpc.c       新机配置页（基础备份[浏览器+WiFi]/策略调整[UAC+执行策略+推荐组策略]/文件迁移/环境变量）
 │   ├── report.c      运维报告页（报告/资产/电池/基线/BitLocker，统一写入设备档案）
 │   ├── softmgr.c     软件管理页（卸载 Appx 应用 / 解除文件锁定 / 列出已装软件 / 导出软件列表）
 │   └── resource.rc   清单(管理员+通用控件+DPI)、版本信息、图标
@@ -279,7 +279,7 @@ WinOpsTool/
 - **空间体检 BitLocker 标注（v0.0.13 自运维报告页移入）**：`BitLockerScanNote` 解析 `manage-bde -status`——卷行（"卷 "/"Volume "）更新/清空当前盘符（无盘符卷行清空防误归属），同卷多行百分比取最大（兼容中文"加密百分比"/英文 "Percentage Encrypted"）；**未加密不输出任何内容**，已加密标注卷与百分比并提示以管理员执行 `manage-bde -off` 解密；命令无输出（退出码异常）= 系统无 BitLocker 组件（家庭版/部分专业版），明确报错不静默。
 
 **newpc.c（新机配置）**
-- 登录账户识别（util 层 LoggedUser，**v0.0.9 重写、v0.0.10 真机实证二次修正**）：提权运行时进程令牌属管理员。**定位算法=候选集交集**——①候选集 R：枚举 `HKEY_USERS`（跳过 `_Classes` 后缀与 S-1-5-18/19/20/.DEFAULT），把**带 `<SID>\Volatile Environment\USERNAME` 值**的 hive 记为登录用户候选；**实证关键**：域环境 Win11 的 Volatile Environment **不含 SessionId/SESSIONNAME**（v0.0.9 按会话匹配因此必败回落），且仅被 UAC 部分加载的提权账户 hive 只有 `_Classes`、无 Volatile Environment——"有无 USERNAME"即为可靠的登录判据，无特权、不依赖 explorer；②同会话 explorer 令牌（ProcessIdToSessionId 过滤）取 SID 与 R 求交：**命中→选定并复制令牌**；R 为空→采信令牌；令牌不属于任何候选→放弃该令牌；③explorer 全败时 R 唯一直接采信（单用户场景必然命中），多用户取第一个。explorer 令牌（模拟令牌+主令牌副本）仅供命令执行通道；**HKCU 操作一律 `LoggedHKOpen`/`LoggedHKCreate` 直开 `HKU\<SID>\<子键>`**（ImpersonateLoggedUser/RevertLoggedUser 机制 v0.0.41 已删除）。`LoggedFolderPath`/`LoggedTempPath`（HKU\<SID>+ProfileList）、`RunCommandAsUserTimeout`、`ExpandUserEnvStr` 口径不变。HKU 直访覆盖：用户文件迁移（User Shell Folders 读写）、HKCU Run/WinOpsDisabled 启动项、环境变量表与 Path 读取、代理（报告/网络体检的 Internet Settings）、Uninstall 导出；explorer 令牌覆盖：浏览器备份/还原、RunCommandAsUser 命令族。
+- 登录账户识别（util 层 LoggedUser，**v0.0.9 重写、v0.0.10 真机实证二次修正**）：提权运行时进程令牌属管理员。**定位算法=候选集交集**——①候选集 R：枚举 `HKEY_USERS`（跳过 `_Classes` 后缀与 S-1-5-18/19/20/.DEFAULT），把**带 `<SID>\Volatile Environment\USERNAME` 值**的 hive 记为登录用户候选；**实证关键**：域环境 Win11 的 Volatile Environment **不含 SessionId/SESSIONNAME**（v0.0.9 按会话匹配因此必败回落），且仅被 UAC 部分加载的提权账户 hive 只有 `_Classes`、无 Volatile Environment——"有无 USERNAME"即为可靠的登录判据，无特权、不依赖 explorer；②同会话 explorer 令牌（ProcessIdToSessionId 过滤）取 SID 与 R 求交：**命中→选定并复制令牌**；R 为空→采信令牌；令牌不属于任何候选→放弃该令牌；③explorer 全败时 R 唯一直接采信（单用户场景必然命中），多用户取第一个。explorer 令牌（模拟令牌+主令牌副本）仅供命令执行通道；**HKCU 操作一律 `LoggedHKOpen`/`LoggedHKCreate` 直开 `HKU\<SID>\<子键>`**（ImpersonateLoggedUser/RevertLoggedUser 机制 v0.0.41 已删除）。`LoggedFolderPath`/`LoggedTempPath`（HKU\<SID>+ProfileList）、`RunCommandAsUserTimeout`、`ExpandUserEnvStr` 口径不变。HKU 直访覆盖：文件迁移（User Shell Folders 读写）、HKCU Run/WinOpsDisabled 启动项、环境变量表与 Path 读取、代理（报告/网络体检的 Internet Settings）、Uninstall 导出；explorer 令牌覆盖：浏览器备份/还原、RunCommandAsUser 命令族。
 - **WiFi 枚举按登录用户口径（v0.0.6）**：`netsh wlan show profiles` 改经 RunCommandAsUser 执行——提权为管理员账户时可见"仅登录用户可见的个人配置文件"（旧口径只能看到管理员+全机配置，正是"WiFi 备份结果不对"的根因）；自 v0.0.38 起密码查询与导出统一以登录用户身份执行（不再有管理员→用户的二次重试），导出前弹确认。
 - **连接默认 WiFi 的 XML 落点（v0.0.7）**：`WinOpsDefaultWifi.xml` 改写入**登录用户 TEMP**（LoggedTempPath，失败兜底 GetTempPathW）——注意 LoggedTempPath 不带尾反斜杠，拼接必须自带 `\`；`netsh wlan add profile user=all` 与 connect 保持管理员执行（写全机配置需要）。
 - 备份集中存放：`BkRoot(out, sub)` 统一构造 `工具所在目录\Backup\<sub>\` 并逐级建目录（CreateDirectoryW 一次只建一级），三个备份功能共用，目录名统一 `主机名_年月日_时分秒`（路径已按功能分子目录，不再带功能前缀）——浏览器=`Backup\Browser\`、WiFi=`Backup\WiFi\`、驱动=`Backup\Driver\`；原 `[browser] backupDir` / `[driver] exportDir` 配置键已随此变更移除（旧配置文件里的残留键被读取器忽略，无害）。hosts 原位时间戳备份与启动项 `WinOpsDisabled` 属内部回滚机制，不走 Backup 目录。
@@ -329,7 +329,7 @@ WinOpsTool/
 - **UI 不卡顿**：所有耗时操作（ping/加域/netsh/安装）在工作线程执行，经 `WM_APP+n` 消息回传日志/进度/结果
 - **固定窗口 + 统一网格**：窗口锁定 1040×724（禁用边框拖拽与最大化按钮），布局按 96dpi 逻辑值统一缩放，每行控件横向等距排列、整页日志区，控件不随窗口变形而错位
 - **运维报告独立页**：电池健康由系统维护迁入；系统管理页退化为单页（启动项/磁盘清理），不再使用 `TabCtrl` 子页签机制
-- **新机配置单页平铺**：重装后标准化操作集中一页，四个分组单列纵排（基础备份[浏览器+WiFi 同行] / 策略调整[UAC 一键+PowerShell 策略] / 用户文件迁移 / 环境变量），底部整行日志区；环境变量三按钮（配置变量/验证变量/查看变量）全部配置驱动或委托系统界面，不在页内重复实现变量编辑功能
+- **新机配置单页平铺**：重装后标准化操作集中一页，四个分组单列纵排（基础备份[浏览器+WiFi 同行] / 策略调整[UAC 一键+执行策略+推荐组策略] / 文件迁移 / 环境变量），底部整行日志区；环境变量三按钮（配置变量/验证变量/查看变量）全部配置驱动或委托系统界面，不在页内重复实现变量编辑功能
 - **日志统一样式**：离散事件一律 `[HH:MM:SS] 内容`（PostLog）；小节标题 `—— 标题 ——`；状态前缀 `√ 成功 / × 失败 / ● 提示`；命令输出块以 `> 命令行` 引入后原样转储；模块标签（如 [浏览器]）保留。**启动期日志必须用 `LogDirect(hLog, ...)` 直写本页日志框**——页面初始化阶段各页 Init 依次覆盖"全局活跃日志页"，此时经 PostLog 排队的消息（如浏览器安装状态）会错路由到最后初始化的页面（运维报告）；运行期操作仍走 PostLog（操作前已 SetActiveLog）
 - **统一视觉主题**：白色内容区 + 深色终端风格日志框 + 粗体分组标题，页签项等宽排列；**界面只保留字段标签与操作结果类状态（加域状态/报告路径），说明性小字一律不放**——提示写进 config.ini 注释，执行状态与检测结果输出到日志区（如浏览器"未检测到安装"在切换浏览器与启动时写入日志）
 - **中文处理**：源码 UTF-8 + 全宽字符 API；子进程输出**三层解码**——① 带 UTF-16 LE/BE BOM 的（新版 Win11 的 `netsh wlan show profiles` 等）直接按 wchar 解析；② 无 BOM 的先按 UTF-8 **严格校验**（`MB_ERR_INVALID_CHARS`，winget / PowerShell 输出多为 UTF-8）；③ 非法 UTF-8 才回落 OEM 代码页（936）。所有 PowerShell 调用统一前置 `[Console]::OutputEncoding=[Text.Encoding]::UTF8`，锁定输出编码不随控制台/PS 版本漂移；hosts 查看支持 UTF-8（含剥 BOM）与 ANSI/GBK 两种保存格式；ini 以 UTF-16 LE 分发；报告/设备日志以 UTF-8 BOM 输出。**PowerShell 脚本内的字符串一律用单引号**——外层命令行已用 `"..."` 包裹，内层双引号会截断命令行
