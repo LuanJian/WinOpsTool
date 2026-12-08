@@ -335,6 +335,7 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE hPrev, PWSTR lpCmdLine, int nShow
     CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
 
     MigrateLegacyDataFiles();
+    About_CleanupOldExe();
     newConfig = ConfigEnsureDefault();
 
     GuiInit();

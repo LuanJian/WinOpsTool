@@ -23,6 +23,7 @@ void ReportPage_Init(HWND panel);
 void ReportPage_Layout(int w, int h);
 void ReportPage_Command(int id, int code);
 void About_Open(HWND main);
+void About_CleanupOldExe(void);
 
 void DrvPage_Init(HWND panel);
 void DrvPage_Layout(int w, int h);

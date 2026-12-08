@@ -10,6 +10,7 @@
 #define AB_DL_HOST    L"github.com"
 #define AB_DL_PATH    L"/LuanJian/WinOpsTool/releases/latest/download/WinOpsTool.exe"
 #define AB_DL_NAME    L"WinOpsTool-new.exe"
+#define AB_OLD_NAME   L"WinOpsTool-old.exe"
 
 enum {
     AB_BTN_DOWNLOAD = 1,
@@ -262,7 +263,34 @@ static BOOL DownloadExe(WCHAR* out, DWORD outCch, WCHAR* err, DWORD errCch)
             lstrcpynW(err, L"写入文件失败（磁盘空间不足？）", (int)errCch); goto done;
         }
     }
-    lstrcpynW(out, full, (int)outCch);
+    CloseHandle(file);
+    file = INVALID_HANDLE_VALUE;
+
+    {
+        WCHAR curFull[MAX_PATH], oldFull[MAX_PATH];
+        DWORD n = GetModuleFileNameW(NULL, curFull, MAX_PATH);
+        if (n == 0 || n >= MAX_PATH) {
+            lstrcpynW(err, L"无法定位当前程序路径", (int)errCch);
+            goto done;
+        }
+        if (lstrlenW(dir) + lstrlenW(AB_OLD_NAME) >= MAX_PATH) {
+            lstrcpynW(err, L"目标路径过长", (int)errCch);
+            goto done;
+        }
+        lstrcpynW(oldFull, dir, MAX_PATH);
+        lstrcatW(oldFull, AB_OLD_NAME);
+        DeleteFileW(oldFull);
+        if (!MoveFileW(curFull, oldFull)) {
+            lstrcpynW(err, L"无法重命名当前程序（请关闭占用该文件的进程后重试）", (int)errCch);
+            goto done;
+        }
+        if (!MoveFileW(full, curFull)) {
+            MoveFileW(oldFull, curFull);
+            lstrcpynW(err, L"新文件安装失败，已还原原程序", (int)errCch);
+            goto done;
+        }
+        lstrcpynW(out, curFull, (int)outCch);
+    }
     ok = TRUE;
 
 done:
@@ -323,6 +351,7 @@ static LRESULT CALLBACK AboutProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPa
                  L"故障排查、系统管理、安全基线与标准化配置。",
                  18, 70, AB_W - 36, 72, 0);
         g_download = GuiButton(hwnd, AB_BTN_DOWNLOAD, L"下载更新", AB_W - 118, 18, 100, 30);
+        EnableWindow(g_download, FALSE);
 
         t = CreateThread(NULL, 0, UpdateThread, hwnd, 0, NULL);
         if (t) CloseHandle(t);
@@ -339,12 +368,15 @@ static LRESULT CALLBACK AboutProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPa
         switch (wParam) {
         case 0:
             wsprintfW(txt, L"最新版本 v%s（已是最新）", s ? s : L"?");
+            EnableWindow(g_download, FALSE);
             break;
         case 1:
             wsprintfW(txt, L"最新版本 v%s（可更新）", s ? s : L"?");
+            EnableWindow(g_download, TRUE);
             break;
         default:
             wsprintfW(txt, L"最新版本 检测失败：%s", s ? s : L"未知错误");
+            EnableWindow(g_download, FALSE);
             break;
         }
         SetWindowTextW(g_latest, txt);
@@ -356,22 +388,16 @@ static LRESULT CALLBACK AboutProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPa
         WCHAR* s = (WCHAR*)lParam;
         WCHAR txt[512];
         if (wParam == 0) {
-            WCHAR dir[MAX_PATH];
-            WCHAR* slash;
-            wsprintfW(txt, L"已下载最新版本到：\n%s\n\n请关闭本程序后，用新文件替换旧版 WinOpsTool.exe。",
+            wsprintfW(txt, L"新版本已安装到：\n%s\n\n请关闭并重新启动本程序，以使用新版本。\n原程序已备份为 WinOpsTool-old.exe，确认新版可用后可手动删除。",
                       s ? s : L"");
-            MessageBoxW(hwnd, txt, L"下载完成", MB_ICONINFORMATION | MB_OK);
-            lstrcpynW(dir, s ? s : L"", MAX_PATH);
-            slash = wcsrchr(dir, L'\\');
-            if (slash) *(slash + 1) = 0;
-            if (dir[0]) ShellExecuteW(hwnd, L"open", dir, NULL, NULL, SW_SHOWNORMAL);
+            MessageBoxW(hwnd, txt, L"更新完成", MB_ICONINFORMATION | MB_OK);
         } else {
             wsprintfW(txt, L"下载失败：%s", s ? s : L"未知错误");
             MessageBoxW(hwnd, txt, L"下载更新", MB_ICONERROR | MB_OK);
         }
         if (s) HeapFree(GetProcessHeap(), 0, s);
         SetWindowTextW(g_download, L"下载更新");
-        EnableWindow(g_download, TRUE);
+        EnableWindow(g_download, wParam != 0);
         return 0;
     }
 
@@ -453,4 +479,14 @@ void About_Open(HWND main)
         EnableWindow(main, TRUE);
         SetForegroundWindow(main);
     }
+}
+
+void About_CleanupOldExe(void)
+{
+    WCHAR old[MAX_PATH];
+    GetExeDir(old, MAX_PATH);
+    lstrcatW(old, L"\\");
+    lstrcatW(old, AB_OLD_NAME);
+    if (GetFileAttributesW(old) != INVALID_FILE_ATTRIBUTES)
+        DeleteFileW(old);
 }

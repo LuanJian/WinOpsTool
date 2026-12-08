@@ -34,6 +34,7 @@
 
 | 版本 | 日期 | 改动摘要 |
 |---|---|---|
+| 0.0.50 | 2026-12-08 | 「下载更新」改为自动替换：下载完成后把当前 exe 重命名为 `WinOpsTool-old.exe`、新文件落位正式名（失败自动回滚），提示重启生效，下次启动清理备份；按钮仅在"可更新"时启用，已是最新或检测失败时禁用。两行版本号前缀空格统一使左侧对齐。 |
 | 0.0.1 | 2026-11-07 | **基线版本**：新增版本号机制（标题栏 + 版本资源）；修复 `build.bat` 与 `[report] reportDir` 注释误导；移除 Lite 精简版；建立版本规则与更新日志。 |
 | 0.0.2~0.0.4 | 2026-11-07 | 小改进合并：Path 重复条目检测与去重；「启用 Administrator」统一更名「启用本地管理员」；浏览器/WiFi/驱动备份统一到 `Backup\<功能>\`，移除自定义备份目录键。 |
 | 0.0.5~0.0.10 | 2026-11-07~08 | **登录账户口径专项（长期问题根治）**：新增 LoggedUser（explorer 令牌模拟）；config.ini/soft.json 入 `Config\`、加域记录入 `Domain\`、报告入 `Report\`；新增 `RunCommandAsUserTimeout`（CreateProcessWithTokenW）；登录用户定位改为 HKU 注册表确定性方案 + `LoggedHKOpen`/`LoggedHKCreate` 直开 `HKU\<SID>`（模拟机制退役），候选集交集回落；winget/启动项/Appx/WiFi 全部改登录用户执行；报告五项统一排版并入设备档案；状态查询改日志区输出。 |
