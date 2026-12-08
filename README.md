@@ -313,7 +313,7 @@ WinOpsTool/
 - 入口 `About_Open(main)`：按钮在主窗口页签栏右端（`IDC_MAIN_ABOUT`=1600），弹窗为自建模态窗口（类 `WinOpsAbout`，禁主窗 + 局部消息循环，风格同 pcicon.c），单例防重开；内容 = 应用图标 + 「当前版本 vX」（`version.h` 三段宏）+「最新版本 vY」两行 + 功能简介 + 两行右侧「下载更新」按钮，右上角 × 关闭（无独立关闭按钮与项目地址行）。
 - **打开即自动检测**（无手动触发按钮）：`WM_CREATE` 起 worker 线程经 WinHTTP 同步请求 GitHub API `releases/latest`（UA `WinOpsTool/x.y.z`——GitHub API 必需，超时 10s，HTTPS，动态链接系统 winhttp.dll），从响应体定位 `"tag_name":"vX.Y.Z"` 提取远端版本号（无 JSON 库），与本地版本逐段数字比较。
 - 检测结果经 `WM_APP_UPDATE`（`WM_APP+8`）回传并写入「最新版本」行：已是最新 `vX（已是最新）` / 有新版 `vY（可更新）` / 失败 `检测失败：<原因>`；无独立状态行。结果串为 HeapAlloc，接收方释放；弹窗提前关闭时 PostMessage 失败则由发送方自行释放（无泄漏）。
-- **下载更新**：点按钮后 worker 线程 WinHTTP GET `github.com/LuanJian/WinOpsTool/releases/latest/download/WinOpsTool.exe`（开启重定向策略跟随 GitHub 跳转，超时 30s），校验响应首字节为 `MZ`（非 exe 报「发布包可能未上传 exe」），写入程序目录 `WinOpsTool-new.exe`（不覆盖正在运行的本体）；校验 `WM_APP_DOWNLOAD`（`WM_APP+9`）回传：成功弹提示并打开所在文件夹，失败弹原因并删除残留文件。按钮期间显示「下载中…」并禁用。
+- **下载更新**（v0.0.50 改造）：按钮仅在检测结果为「可更新」时启用，「已是最新」或「检测失败」时禁用。点按钮后 worker 线程 WinHTTP GET `github.com/LuanJian/WinOpsTool/releases/latest/download/WinOpsTool.exe`（开启重定向策略跟随 GitHub 跳转，超时 30s），校验响应首字节为 `MZ`（非 exe 报「发布包可能未上传 exe」），下载到程序目录临时文件后**自动换名替换**：当前 exe 改名 `WinOpsTool-old.exe`、新文件落位正式名（任一步失败自动回滚原程序），下一启动由 `About_CleanupOldExe()` 清理备份；`WM_APP_DOWNLOAD`（`WM_APP+9`）回传：成功弹「更新完成」提示重启生效（**不打开文件夹**），失败弹原因并删除残留临时文件。按钮期间显示「下载中…」并禁用。
 
 **softmgr.c（软件管理）**
 - 依赖 winget 的操作统一经 `SmEnsureWinget` 前置：未装则弹窗确认后补装（先 VCLibs、再 aka.ms/getwinget 侧载；v0.0.38 起需用户确认，取消则中止），成功后继续原操作；**探测（winget --version）与补装（v0.0.7）均以登录用户身份执行**——winget 别名在用户 PATH 的 WindowsApps 下，提权管理员环境未必可见，且探测口径必须与执行口径一致；补装 PowerShell 中的下载目录为 C 侧 LoggedTempPath 拼入的单引号字面量（PS 内字符串一律单引号，路径含空格安全）。

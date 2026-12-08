@@ -1242,25 +1242,18 @@ static void PsSetWorker(void* pv)
     HeapFree(GetProcessHeap(), 0, val);
 }
 
-typedef struct {
-    DWORD consent;
-    DWORD secure;
-    BOOL  reset;
-} UacParams;
-
 static void UacWorker(void* pv)
 {
-    UacParams* p = (UacParams*)pv;
     HKEY k;
-    DWORD consent = p->reset ? 5 : p->consent;
-    DWORD secure  = p->reset ? 1 : p->secure;
+    DWORD consent = 5;
+    DWORD secure  = 1;
     DWORD lua     = 1;
 
+    (void)pv;
     PostLog(L"—— 应用 UAC 策略 ——");
     if (RegCreateKeyExW(HKEY_LOCAL_MACHINE, UAC_REG_KEY, 0, NULL, 0, KEY_SET_VALUE, NULL, &k, NULL) != ERROR_SUCCESS) {
         PostLog(L"× 无法打开策略注册表键（%lu）", GetLastError());
         PostDone(FALSE, L"UAC 设置失败");
-        HeapFree(GetProcessHeap(), 0, p);
         return;
     }
     if (RegSetValueExW(k, L"EnableLUA", 0, REG_DWORD, (const BYTE*)&lua, sizeof(lua)) != ERROR_SUCCESS ||
@@ -1269,14 +1262,12 @@ static void UacWorker(void* pv)
         PostLog(L"× UAC 策略写入失败（%lu），可能只写入了一部分，请检查。", GetLastError());
         RegCloseKey(k);
         PostDone(FALSE, L"UAC 设置失败");
-        HeapFree(GetProcessHeap(), 0, p);
         return;
     }
     RegCloseKey(k);
 
     PostLog(L"√ UAC 策略已写入（提示级别 %lu，安全桌面 %lu）。", consent, secure);
     PostDone(TRUE, L"UAC 策略已更新");
-    HeapFree(GetProcessHeap(), 0, p);
 }
 
 static void DefPolicySet(const WCHAR* keyPath, const WCHAR* valueName, DWORD val,
@@ -1924,14 +1915,8 @@ void NewPcPage_Command(int id, int code)
 
     case IDC_NP_UAC_DEF:
         if (MessageBoxW(pnl, L"将把 UAC 恢复为系统默认提醒级别（推荐），确定吗？",
-                        APP_TITLE, MB_OKCANCEL | MB_ICONQUESTION) == IDOK) {
-            UacParams* p = (UacParams*)HeapAlloc(GetProcessHeap(), 0, sizeof(UacParams));
-            if (!p) return;
-            p->reset = TRUE;
-            p->consent = 5;
-            p->secure = 1;
-            StartNp(UacWorker, p);
-        }
+                        APP_TITLE, MB_OKCANCEL | MB_ICONQUESTION) == IDOK)
+            StartNp(UacWorker, NULL);
         break;
 
     case IDC_NP_DEFPOLICY: {

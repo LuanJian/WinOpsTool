@@ -2,6 +2,7 @@
 #include <windows.h>
 #include <windowsx.h>
 #include <winhttp.h>
+#include <strsafe.h>
 #include "util.h"
 #include "gui.h"
 #include "version.h"
@@ -485,8 +486,9 @@ void About_CleanupOldExe(void)
 {
     WCHAR old[MAX_PATH];
     GetExeDir(old, MAX_PATH);
-    lstrcatW(old, L"\\");
-    lstrcatW(old, AB_OLD_NAME);
+    if (FAILED(StringCchCatW(old, MAX_PATH, L"\\")) ||
+        FAILED(StringCchCatW(old, MAX_PATH, AB_OLD_NAME)))
+        return;
     if (GetFileAttributesW(old) != INVALID_FILE_ATTRIBUTES)
         DeleteFileW(old);
 }
