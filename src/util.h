@@ -14,6 +14,7 @@
 #define WM_APP_PKGLIST (WM_APP + 5)
 #define WM_APP_ACTIVATE  (WM_APP + 7)   
 #define WM_APP_UPDATE    (WM_APP + 8)   
+#define WM_APP_DOWNLOAD  (WM_APP + 9)   
 
 #define ID_DOMAIN_BASE 200
 #define ID_TOOL_BASE   500

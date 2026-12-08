@@ -6,24 +6,24 @@
 #include "gui.h"
 #include "version.h"
 
-#define AB_RELEASES   L"https://github.com/LuanJian/WinOpsTool/releases"
 #define AB_API_PATH   L"/repos/LuanJian/WinOpsTool/releases/latest"
+#define AB_DL_HOST    L"github.com"
+#define AB_DL_PATH    L"/LuanJian/WinOpsTool/releases/latest/download/WinOpsTool.exe"
+#define AB_DL_NAME    L"WinOpsTool-new.exe"
 
 enum {
-    AB_BTN_CHECK = 1,
-    AB_BTN_OPEN,
-    AB_ST_TITLE,
-    AB_ST_VER,
+    AB_BTN_DOWNLOAD = 1,
+    AB_ST_CUR,
+    AB_ST_LATEST,
     AB_ST_DESC,
-    AB_ST_STATUS,
     AB_ICO
 };
 
 #define AB_W 460
-#define AB_H 234
+#define AB_H 210
 
-static HWND g_wnd;          
-static HWND g_check, g_open, g_status;
+static HWND g_wnd;
+static HWND g_download, g_latest;
 static BOOL g_done;
 
 static HWND MkStatic(HWND p, int id, const WCHAR* text, int x, int y, int w, int h, DWORD extra)
@@ -35,7 +35,6 @@ static HWND MkStatic(HWND p, int id, const WCHAR* text, int x, int y, int w, int
     SendMessageW(s, WM_SETFONT, (WPARAM)GuiFont(), TRUE);
     return s;
 }
-
 
 static BOOL ParseVer(const WCHAR* s, int* maj, int* min, int* pat)
 {
@@ -66,7 +65,6 @@ static BOOL VerNewer(const WCHAR* remote)
     if (rmin != APP_VER_MINOR) return rmin > APP_VER_MINOR;
     return rpat > APP_VER_PATCH;
 }
-
 
 static BOOL FetchLatestTag(WCHAR* tag, DWORD tagCch, WCHAR* err, DWORD errCch)
 {
@@ -162,33 +160,144 @@ done:
     return ok;
 }
 
-
 static DWORD WINAPI UpdateThread(LPVOID p)
 {
     HWND wnd = (HWND)p;
     WCHAR tag[32], err[256];
+    WCHAR* msg;
     WCHAR* heap;
     size_t n;
     WPARAM code;
-    BOOL newer;
 
     if (FetchLatestTag(tag, 32, err, 256)) {
-        newer = VerNewer(tag);
-        code = newer ? 1 : 0;
-        n = wcslen(tag);
+        code = VerNewer(tag) ? 1 : 0;
+        msg = tag;
     } else {
-        newer = FALSE;
         code = 2;
-        n = wcslen(err);
-        lstrcpynW(tag, err, 256);
+        msg = err;
     }
+    n = wcslen(msg);
     heap = (WCHAR*)HeapAlloc(GetProcessHeap(), 0, (n + 1) * sizeof(WCHAR));
     if (!heap) return 0;
-    memcpy(heap, tag, (n + 1) * sizeof(WCHAR));
-    PostMessageW(wnd, WM_APP_UPDATE, code, (LPARAM)heap);
+    memcpy(heap, msg, (n + 1) * sizeof(WCHAR));
+    if (!PostMessageW(wnd, WM_APP_UPDATE, code, (LPARAM)heap))
+        HeapFree(GetProcessHeap(), 0, heap);
     return 0;
 }
 
+static BOOL DownloadExe(WCHAR* out, DWORD outCch, WCHAR* err, DWORD errCch)
+{
+    HINTERNET ses = NULL, con = NULL, req = NULL;
+    DWORD status = 0, stLen = sizeof(status), got = 0;
+    HANDLE file = INVALID_HANDLE_VALUE;
+    BOOL ok = FALSE, first = TRUE;
+    DWORD policy = WINHTTP_OPTION_REDIRECT_POLICY_ALWAYS;
+    WCHAR ua[48], dir[MAX_PATH], full[MAX_PATH];
+    WCHAR* slash;
+
+    err[0] = 0;
+    out[0] = 0;
+    full[0] = 0;
+    wsprintfW(ua, L"WinOpsTool/%d.%d.%d", APP_VER_MAJOR, APP_VER_MINOR, APP_VER_PATCH);
+
+    ses = WinHttpOpen(ua, WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME,
+                      WINHTTP_NO_PROXY_BYPASS, 0);
+    if (!ses) { lstrcpynW(err, L"初始化 WinHTTP 失败", (int)errCch); goto done; }
+    WinHttpSetTimeouts(ses, 10000, 10000, 30000, 30000);
+    WinHttpSetOption(ses, WINHTTP_OPTION_REDIRECT_POLICY, &policy, sizeof(policy));
+
+    con = WinHttpConnect(ses, AB_DL_HOST, INTERNET_DEFAULT_HTTPS_PORT, 0);
+    if (!con) { lstrcpynW(err, L"无法连接 github.com（网络不可用或被拦截）", (int)errCch); goto done; }
+    req = WinHttpOpenRequest(con, L"GET", AB_DL_PATH, NULL, WINHTTP_NO_REFERER,
+                             WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE);
+    if (!req) { lstrcpynW(err, L"创建下载请求失败", (int)errCch); goto done; }
+    if (!WinHttpSendRequest(req, WINHTTP_NO_ADDITIONAL_HEADERS, 0,
+                            WINHTTP_NO_REQUEST_DATA, 0, 0, 0) ||
+        !WinHttpReceiveResponse(req, NULL)) {
+        lstrcpynW(err, L"下载请求失败（超时或网络中断）", (int)errCch); goto done;
+    }
+
+    WinHttpQueryHeaders(req, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
+                        WINHTTP_HEADER_NAME_BY_INDEX, &status, &stLen,
+                        WINHTTP_NO_HEADER_INDEX);
+    if (status != 200) {
+        wsprintfW(err, L"下载失败，服务返回状态码 %lu%s", status,
+                  status == 403 ? L"（请求频率受限，请稍后再试）" : L"");
+        goto done;
+    }
+
+    {
+        DWORD n = GetModuleFileNameW(NULL, dir, MAX_PATH);
+        if (n == 0 || n >= MAX_PATH) { lstrcpynW(err, L"无法定位程序目录", (int)errCch); goto done; }
+        slash = wcsrchr(dir, L'\\');
+        if (slash) *(slash + 1) = 0; else dir[0] = 0;
+    }
+    if (lstrlenW(dir) + lstrlenW(AB_DL_NAME) >= (int)outCch) {
+        lstrcpynW(err, L"目标路径过长", (int)errCch); goto done;
+    }
+    lstrcpynW(full, dir, MAX_PATH);
+    lstrcatW(full, AB_DL_NAME);
+
+    file = CreateFileW(full, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (file == INVALID_HANDLE_VALUE) {
+        wsprintfW(err, L"无法写入 %s（文件被占用或无写权限）", AB_DL_NAME);
+        goto done;
+    }
+
+    for (;;) {
+        BYTE buf[8192];
+        DWORD written = 0;
+        if (!WinHttpReadData(req, buf, sizeof(buf), &got)) {
+            lstrcpynW(err, L"读取下载数据失败", (int)errCch); goto done;
+        }
+        if (got == 0) break;
+        if (first) {
+            first = FALSE;
+            if (got < 2 || buf[0] != 'M' || buf[1] != 'Z') {
+                lstrcpynW(err, L"下载内容不是可执行文件（发布包可能未上传 exe）", (int)errCch);
+                goto done;
+            }
+        }
+        if (!WriteFile(file, buf, got, &written, NULL) || written != got) {
+            lstrcpynW(err, L"写入文件失败（磁盘空间不足？）", (int)errCch); goto done;
+        }
+    }
+    lstrcpynW(out, full, (int)outCch);
+    ok = TRUE;
+
+done:
+    if (file != INVALID_HANDLE_VALUE) CloseHandle(file);
+    if (!ok && full[0]) DeleteFileW(full);
+    if (req) WinHttpCloseHandle(req);
+    if (con) WinHttpCloseHandle(con);
+    if (ses) WinHttpCloseHandle(ses);
+    return ok;
+}
+
+static DWORD WINAPI DownloadThread(LPVOID p)
+{
+    HWND wnd = (HWND)p;
+    WCHAR path[MAX_PATH], err[256];
+    WCHAR* msg;
+    WCHAR* heap;
+    size_t n;
+    WPARAM code;
+
+    if (DownloadExe(path, MAX_PATH, err, 256)) {
+        code = 0;
+        msg = path;
+    } else {
+        code = 1;
+        msg = err;
+    }
+    n = wcslen(msg);
+    heap = (WCHAR*)HeapAlloc(GetProcessHeap(), 0, (n + 1) * sizeof(WCHAR));
+    if (!heap) return 0;
+    memcpy(heap, msg, (n + 1) * sizeof(WCHAR));
+    if (!PostMessageW(wnd, WM_APP_DOWNLOAD, code, (LPARAM)heap))
+        HeapFree(GetProcessHeap(), 0, heap);
+    return 0;
+}
 
 static LRESULT CALLBACK AboutProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 {
@@ -197,6 +306,7 @@ static LRESULT CALLBACK AboutProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPa
         WCHAR cur[64];
         HINSTANCE hInst = GetModuleHandleW(NULL);
         HICON ico = LoadIconW(hInst, MAKEINTRESOURCEW(1));
+        HANDLE t;
         wsprintfW(cur, L"当前版本 v%d.%d.%d", APP_VER_MAJOR, APP_VER_MINOR, APP_VER_PATCH);
 
         CreateWindowExW(0, L"STATIC", NULL, WS_CHILD | WS_VISIBLE | SS_ICON,
@@ -204,21 +314,18 @@ static LRESULT CALLBACK AboutProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPa
                         hwnd, (HMENU)(INT_PTR)AB_ICO, hInst, NULL);
         SendDlgItemMessageW(hwnd, AB_ICO, STM_SETICON, (WPARAM)ico, 0);
 
-        MkStatic(hwnd, AB_ST_TITLE, L"WinOpsTool 桌面运维工具", 64, 16, 340, 20, 0);
-        MkStatic(hwnd, AB_ST_VER, cur, 64, 42, 340, 18, 0);
+        MkStatic(hwnd, AB_ST_CUR, cur, 64, 18, 340, 20, 0);
+        g_latest = MkStatic(hwnd, AB_ST_LATEST, L"最新版本   检测中…", 64, 44, 340, 20, 0);
         MkStatic(hwnd, AB_ST_DESC,
                  L"面向企业 IT 支持的绿色单文件运维工具\n"
                  L"（纯 C + Win32 API，零第三方库、零运行时依赖），\n"
                  L"覆盖员工电脑日常支持的高频场景：系统加域、网络体检与修复、\n"
                  L"故障排查、系统管理、安全基线与标准化配置。",
-                 18, 76, AB_W - 36, 72, 0);
-        g_status = MkStatic(hwnd, AB_ST_STATUS,
-                            L"点击「检查更新」对比 GitHub 最新发布版本",
-                            18, 156, AB_W - 36, 20, 0);
+                 18, 78, AB_W - 36, 72, 0);
+        g_download = GuiButton(hwnd, AB_BTN_DOWNLOAD, L"下载更新", AB_W - 118, 162, 100, 30);
 
-        g_check = GuiButton(hwnd, AB_BTN_CHECK, L"检查更新", 18, 188, 100, 30);
-        g_open  = GuiButton(hwnd, AB_BTN_OPEN,  L"打开发布页", 126, 188, 110, 30);
-        ShowWindow(g_open, SW_HIDE);
+        t = CreateThread(NULL, 0, UpdateThread, hwnd, 0, NULL);
+        if (t) CloseHandle(t);
         return 0;
     }
 
@@ -231,46 +338,58 @@ static LRESULT CALLBACK AboutProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPa
         WCHAR txt[320];
         switch (wParam) {
         case 0:
-            wsprintfW(txt, L"√ 当前已是最新版本（v%d.%d.%d）",
-                      APP_VER_MAJOR, APP_VER_MINOR, APP_VER_PATCH);
-            SetWindowTextW(g_status, txt);
+            wsprintfW(txt, L"最新版本   v%s（已是最新）", s ? s : L"?");
             break;
         case 1:
-            wsprintfW(txt, L"● 发现新版本 %s（当前 v%d.%d.%d）",
-                      s ? s : L"?", APP_VER_MAJOR, APP_VER_MINOR, APP_VER_PATCH);
-            SetWindowTextW(g_status, txt);
-            ShowWindow(g_open, SW_SHOW);
+            wsprintfW(txt, L"最新版本   v%s（可更新）", s ? s : L"?");
             break;
         default:
-            wsprintfW(txt, L"× 检查失败：%s", s ? s : L"未知错误");
-            SetWindowTextW(g_status, txt);
+            wsprintfW(txt, L"最新版本   检测失败：%s", s ? s : L"未知错误");
             break;
         }
+        SetWindowTextW(g_latest, txt);
         if (s) HeapFree(GetProcessHeap(), 0, s);
-        EnableWindow(g_check, TRUE);
-        SetFocus(g_check);
+        return 0;
+    }
+
+    case WM_APP_DOWNLOAD: {
+        WCHAR* s = (WCHAR*)lParam;
+        WCHAR txt[512];
+        if (wParam == 0) {
+            WCHAR dir[MAX_PATH];
+            WCHAR* slash;
+            wsprintfW(txt, L"已下载最新版本到：\n%s\n\n请关闭本程序后，用新文件替换旧版 WinOpsTool.exe。",
+                      s ? s : L"");
+            MessageBoxW(hwnd, txt, L"下载完成", MB_ICONINFORMATION | MB_OK);
+            lstrcpynW(dir, s ? s : L"", MAX_PATH);
+            slash = wcsrchr(dir, L'\\');
+            if (slash) *(slash + 1) = 0;
+            if (dir[0]) ShellExecuteW(hwnd, L"open", dir, NULL, NULL, SW_SHOWNORMAL);
+        } else {
+            wsprintfW(txt, L"下载失败：%s", s ? s : L"未知错误");
+            MessageBoxW(hwnd, txt, L"下载更新", MB_ICONERROR | MB_OK);
+        }
+        if (s) HeapFree(GetProcessHeap(), 0, s);
+        SetWindowTextW(g_download, L"下载更新");
+        EnableWindow(g_download, TRUE);
         return 0;
     }
 
     case WM_COMMAND: {
         int id = LOWORD(wParam), code = HIWORD(wParam);
         (void)code;
-        switch (id) {
-        case AB_BTN_CHECK:
-            SetWindowTextW(g_status, L"正在检查更新…");
-            EnableWindow(g_check, FALSE);
-            {
-                HANDLE t = CreateThread(NULL, 0, UpdateThread, hwnd, 0, NULL);
-                if (!t) {
-                    SetWindowTextW(g_status, L"× 启动检查线程失败");
-                    EnableWindow(g_check, TRUE);
-                } else {
-                    CloseHandle(t);
-                }
+        if (id == AB_BTN_DOWNLOAD) {
+            HANDLE t;
+            SetWindowTextW(g_download, L"下载中…");
+            EnableWindow(g_download, FALSE);
+            t = CreateThread(NULL, 0, DownloadThread, hwnd, 0, NULL);
+            if (!t) {
+                MessageBoxW(hwnd, L"无法启动下载线程", L"下载更新", MB_ICONERROR | MB_OK);
+                SetWindowTextW(g_download, L"下载更新");
+                EnableWindow(g_download, TRUE);
+            } else {
+                CloseHandle(t);
             }
-            return 0;
-        case AB_BTN_OPEN:
-            ShellExecuteW(hwnd, L"open", AB_RELEASES, NULL, NULL, SW_SHOWNORMAL);
             return 0;
         }
         break;
