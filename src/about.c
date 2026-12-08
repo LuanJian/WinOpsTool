@@ -20,7 +20,7 @@ enum {
 };
 
 #define AB_W 460
-#define AB_H 210
+#define AB_H 168
 
 static HWND g_wnd;
 static HWND g_download, g_latest;
@@ -314,15 +314,15 @@ static LRESULT CALLBACK AboutProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPa
                         hwnd, (HMENU)(INT_PTR)AB_ICO, hInst, NULL);
         SendDlgItemMessageW(hwnd, AB_ICO, STM_SETICON, (WPARAM)ico, 0);
 
-        MkStatic(hwnd, AB_ST_CUR, cur, 64, 18, 340, 20, 0);
-        g_latest = MkStatic(hwnd, AB_ST_LATEST, L"最新版本   检测中…", 64, 44, 340, 20, 0);
+        MkStatic(hwnd, AB_ST_CUR, cur, 64, 17, 260, 16, 0);
+        g_latest = MkStatic(hwnd, AB_ST_LATEST, L"最新版本   检测中…", 64, 33, 260, 16, 0);
         MkStatic(hwnd, AB_ST_DESC,
                  L"面向企业 IT 支持的绿色单文件运维工具\n"
                  L"（纯 C + Win32 API，零第三方库、零运行时依赖），\n"
                  L"覆盖员工电脑日常支持的高频场景：系统加域、网络体检与修复、\n"
                  L"故障排查、系统管理、安全基线与标准化配置。",
-                 18, 78, AB_W - 36, 72, 0);
-        g_download = GuiButton(hwnd, AB_BTN_DOWNLOAD, L"下载更新", AB_W - 118, 162, 100, 30);
+                 18, 70, AB_W - 36, 72, 0);
+        g_download = GuiButton(hwnd, AB_BTN_DOWNLOAD, L"下载更新", AB_W - 118, 18, 100, 30);
 
         t = CreateThread(NULL, 0, UpdateThread, hwnd, 0, NULL);
         if (t) CloseHandle(t);
