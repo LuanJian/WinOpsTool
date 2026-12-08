@@ -573,7 +573,7 @@ static void PciAddDialog(HWND owner)
         RegisterClassW(&wc);
         clsDone = TRUE;
     }
-    rw.left = 0; rw.top = 0; rw.right = 500; rw.bottom = 232;
+    rw.left = 0; rw.top = 0; rw.right = GuiScale(500); rw.bottom = GuiScale(232);
     AdjustWindowRect(&rw, WS_CAPTION | WS_SYSMENU, FALSE);
     vw = rw.right - rw.left;
     vh = rw.bottom - rw.top;

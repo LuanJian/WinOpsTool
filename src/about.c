@@ -217,9 +217,7 @@ static LRESULT CALLBACK AboutProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPa
     case WM_CREATE: {
         WCHAR cur[64];
         HINSTANCE hInst = GetModuleHandleW(NULL);
-        HICON ico = (HICON)LoadImageW(hInst, MAKEINTRESOURCEW(1), IMAGE_ICON,
-                                      GetSystemMetrics(SM_CXICON),
-                                      GetSystemMetrics(SM_CYICON), LR_DEFAULTCOLOR);
+        HICON ico = LoadIconW(hInst, MAKEINTRESOURCEW(1));
         wsprintfW(cur, L"当前版本 v%d.%d.%d", APP_VER_MAJOR, APP_VER_MINOR, APP_VER_PATCH);
 
         CreateWindowExW(0, L"STATIC", NULL, WS_CHILD | WS_VISIBLE | SS_ICON,
@@ -230,9 +228,9 @@ static LRESULT CALLBACK AboutProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPa
         MkStatic(hwnd, AB_ST_TITLE, L"WinOpsTool 桌面运维工具", 64, 16, 340, 20, 0);
         MkStatic(hwnd, AB_ST_VER, cur, 64, 42, 340, 18, 0);
         MkStatic(hwnd, AB_ST_DESC,
-                 L"Windows 桌面运维一体化工具：新机配置、加域、驱动、系统管理、"
-                 L"修复与报告。\n纯 C / Win32 构建，零依赖单程序，配置由 config.ini 驱动。",
-                 18, 76, AB_W - 36, 40, 0);
+                 L"Windows 桌面运维一体化工具，零依赖单程序。\n"
+                 L"新机配置 / 加域 / 驱动 / 系统管理 / 修复 / 报告，由 config.ini 驱动。",
+                 18, 76, AB_W - 36, 42, 0);
         MkStatic(hwnd, AB_ST_REPO, L"github.com/LuanJian/WinOpsTool", 18, 124, 300, 18, 0);
         g_status = MkStatic(hwnd, AB_ST_STATUS,
                             L"点击「检查更新」对比 GitHub 最新发布版本",
@@ -244,6 +242,11 @@ static LRESULT CALLBACK AboutProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPa
         GuiButton(hwnd, AB_BTN_CLOSE, L"关闭", AB_W - 118, 184, 100, 30);
         return 0;
     }
+
+    case WM_CTLCOLORSTATIC:
+        /* STATIC 默认灰底（COLOR_BTNFACE）在白色面板上形成灰块，改透明 */
+        SetBkMode((HDC)wParam, TRANSPARENT);
+        return (LRESULT)GetStockObject(NULL_BRUSH);
 
     case WM_APP_UPDATE: {
         WCHAR* s = (WCHAR*)lParam;
@@ -331,7 +334,9 @@ void About_Open(HWND main)
         clsDone = TRUE;
     }
 
-    rw.left = 0; rw.top = 0; rw.right = AB_W; rw.bottom = AB_H;
+    /* 客户区按当前 DPI 缩放后再交给 AdjustWindowRect——控件坐标全部经 GuiScale，
+     * 若此处用逻辑值，高 DPI 下按钮会落到客户区外（不可见/被裁） */
+    rw.left = 0; rw.top = 0; rw.right = GuiScale(AB_W); rw.bottom = GuiScale(AB_H);
     AdjustWindowRect(&rw, WS_CAPTION | WS_SYSMENU, FALSE);
     vw = rw.right - rw.left;
     vh = rw.bottom - rw.top;

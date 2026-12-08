@@ -496,7 +496,7 @@ static BOOL HbPick(HWND owner)
         clsReg = TRUE;
     }
 
-    rw.left = 0; rw.top = 0; rw.right = 480; rw.bottom = 328;
+    rw.left = 0; rw.top = 0; rw.right = GuiScale(480); rw.bottom = GuiScale(328);
     AdjustWindowRect(&rw, WS_CAPTION | WS_SYSMENU, FALSE);
     vw = rw.right - rw.left;
     vh = rw.bottom - rw.top;
