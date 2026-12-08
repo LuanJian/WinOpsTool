@@ -12,6 +12,7 @@ static const WCHAR MAIN_CLASS[]  = L"WinOpsMainWnd";
 static const WCHAR PANEL_CLASS[] = L"WinOpsPanel";
 
 #define IDC_MAIN_TAB 100
+#define IDC_MAIN_ABOUT 1600   /* 页签栏右侧常驻「关于工具」按钮（避开 200~1499 页 ID 段） */
 
 #define APP_CLIENT_W 1040
 #define APP_CLIENT_H 724
@@ -25,6 +26,7 @@ static const WCHAR PANEL_CLASS[] = L"WinOpsPanel";
 
 static HWND g_tab;
 static HWND g_status;
+static HWND g_aboutBtn;
 static HWND g_panel[PAGE_COUNT];
 static HANDLE g_hInstanceMutex = NULL;
 
@@ -150,6 +152,7 @@ static void Layout(HWND hwnd)
     h = rc.bottom;
 
     MoveWindow(g_tab, 0, 0, w, Scale(34), TRUE);
+    MoveWindow(g_aboutBtn, w - Scale(100), Scale(4), Scale(90), Scale(26), TRUE);
     pw = w - Scale(6);
     ph = h - Scale(30) - sh - Scale(4);
     for (i = 0; i < PAGE_COUNT; i++)
@@ -197,6 +200,10 @@ static LRESULT CALLBACK MainProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
         int id = (int)LOWORD(wParam);
         int code = (int)HIWORD(wParam);
         if (UiBusy()) { MessageBeep(MB_ICONEXCLAMATION); return 0; }
+        if (id == IDC_MAIN_ABOUT) {
+            About_Open(hwnd);
+            return 0;
+        }
         if ((id >= ID_DOMAIN_BASE && id < ID_TOOL_BASE) ||
             (id >= ID_SMB_BASE    && id < ID_SMB_BASE + 100))
             JoinPage_Command(id, code);
@@ -287,6 +294,9 @@ static void CreateControls(HWND hwnd)
                             0, 0, 100, 34, hwnd, (HMENU)IDC_MAIN_TAB, NULL, NULL);
     SendMessageW(g_tab, WM_SETFONT, (WPARAM)GuiFont(), TRUE);
     TabCtrl_SetItemSize(g_tab, Scale(128), Scale(28));
+
+    /* 页签栏右端常驻「关于工具」（v0.0.44 自运维报告页内移出） */
+    g_aboutBtn = GuiButton(hwnd, IDC_MAIN_ABOUT, L"关于工具", 0, 0, Scale(90), Scale(26));
 
     for (i = 0; i < PAGE_COUNT; i++) {
         ZeroMemory(&ti, sizeof(ti));

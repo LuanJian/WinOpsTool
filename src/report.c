@@ -15,11 +15,10 @@
 
 enum {
     IDC_TL_REPORT = ID_TOOL_BASE,
-    IDC_TL_EVENTVWR,
-    IDC_TL_ABOUT
+    IDC_TL_EVENTVWR
 };
 
-static HWND pnl, hLog, hAboutBtn;
+static HWND pnl, hLog;
 
 typedef struct {
     WCHAR* s;
@@ -734,7 +733,6 @@ void ReportPage_Init(HWND panel)
 
     GuiButtonPrimary(panel, IDC_TL_REPORT, L"生成运维报告", 12, 12, 170, 30);
     GuiButton(panel, IDC_TL_EVENTVWR, L"事件查看器", 192, 12, 130, 30);
-    hAboutBtn = GuiButton(panel, IDC_TL_ABOUT, L"关于工具", 332, 12, 100, 30);
 
     hLog = GuiLog(panel, 0, 12, 54, 1010, 120);
     SetActiveLog(hLog);
@@ -742,8 +740,6 @@ void ReportPage_Init(HWND panel)
 
 void ReportPage_Layout(int w, int h)
 {
-    /* 「关于工具」按钮始终贴按钮行右缘（随窗口宽度移动） */
-    MoveWindow(hAboutBtn, w - GuiScale(112), GuiScale(12), GuiScale(100), GuiScale(30), TRUE);
     MoveWindow(hLog, GuiScale(12), GuiScale(54), w - GuiScale(24),
                h - GuiScale(66), TRUE);
 }
@@ -770,9 +766,5 @@ void ReportPage_Command(int id, int code)
         break;
     }
 
-    case IDC_TL_ABOUT:
-        SetActiveLog(hLog);
-        About_Open(pnl);
-        break;
     }
 }
